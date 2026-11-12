@@ -223,10 +223,12 @@ ExpressionUtil.setExpression(new VoteSignStrategySpel());
 | 某个节点办理时发消息、改业务表 | `Listener`（节点监听器） |
 | 所有流程统一拦截（审计、办理人分配） | `GlobalListener` |
 | 接入登录用户 / 权限体系 | `PermissionHandler` |
+| 设计器数据接口认证、写操作与直接办理分级 | `DesignerAuthHandler` |
 | 实体审计字段自动填充 | `DataFillHandler` |
 | 多租户隔离 | `TenantHandler` |
 | 对接宿主系统自己的状态编码 | `StatusMapper` |
 | 消息抛出 / 消息结束回调宿主系统 | `EventPublisher` |
 | 把部门 / 角色等抄送标识展开成具体用户 | `PermissionHandler#resolveCopyHandlers` |
+| 把组签的部门 / 角色成员展开成具体用户 | `PermissionHandler#resolveGroupHandlers` |
 | 新的条件 / 办理人表达式语法 | `ExpressionStrategy` + `ExpressionUtil.setExpression` |
 | 流程节点 / 连线上的动态业务数据 | 节点扩展属性，见 [节点扩展属性](./node_ext.md) |

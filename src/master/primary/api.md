@@ -34,6 +34,8 @@
 - targetNodeCode: 退回的目标节点编码，[任意退回]时需要 [按需传输]
 - 其余字段同 complete
 
+退回后的重新提交路由由驳回发起节点的 `nodeConfig.reject.afterApproval` 决定：`REPLAY` 或缺失为原流程重走，`RETURN_TO_REJECTOR` 为驳回后直返。详见[驳回后直返](./reject_return.md)。
+
 ### 任意跳转
 `WorkflowResult jump(JumpCommand command)`：将当前待办跳转到指定节点。
 - taskId: 流程任务id [必传]
@@ -56,10 +58,20 @@
 - flowStatus: 流程实例状态，自定义流程状态 [按需传输]
 - taskStatus: 历史任务状态，自定义流程状态 [按需传输]
 
+### 重启终态实例（2.1.1 起）
+`WorkflowResult restart(RestartCommand command)`：把 `finish` / `termination` / `invalid` 实例恢复到指定普通人工节点。
+- instanceId: 流程实例id [必传]
+- targetNodeCode: 重启目标节点编码，必须是同一实例定义快照内的普通人工 `BETWEEN` 节点 [必传]
+- handlers: 重启后的审批人集合，按 `PermissionHandler` 归一化、去空、去重 [必传]
+- flowStatus: 重启后的实例状态，未设置时默认 `StatusMapper.instanceStatus(WAITING)` [按需传输]
+
+每次成功重启只新增一个 `pending` 当前任务、一组审批用户和一条重启审计历史（`task_id=-1`、`skipType=NONE`），旧历史不变。原 `reset(ResetCommand)` 保留但已废弃，请迁移到 `restart`；组签节点不作为重启目标。
+
 ### 转办
 `WorkflowResult transfer(TransferCommand command)`：将当前待办转交给其他办理人。
 - taskId: 流程任务id [必传]
-- targetHandler: 转办的目标办理人，只能一个 [必传]
+- targetHandlers: 转办的目标办理人集合 [按需传输]。组签按组槽位转办，可一人或多人（多人即组内或签）；普通非顺签节点保留多目标能力；顺签只允许单目标。
+- targetHandler: 单目标兼容字段 [按需传输]。`targetHandlers` 非空时优先；两者同时提供时只允许表示同一个单目标，冲突直接拒绝。
 - operator: 操作者 [按需传输]
 - message: 审批意见 [按需传输]
 - taskStatus: 历史任务状态，自定义流程状态 [按需传输]
@@ -240,7 +252,7 @@
 ### 调整办理人
 `Instance updateHandlers(taskId, context, addHandlers, removeHandlers, cooperateType)`：调整当前待办的办理人，用于加签、减签。
 - taskId: 流程任务id [必传]
-- addHandlers: 需要增加的办理人 [按需传输]
+- addHandlers: 需要增加的办理人 [按需传输]；普通非顺签节点允许一次传入多个目标，顺签只允许单目标
 - removeHandlers: 需要移除的办理人 [按需传输]
 - cooperateType: 协作类型，取 `CooperateType` 的 key，见[协作类型](./collaboration.md) [必传]
 

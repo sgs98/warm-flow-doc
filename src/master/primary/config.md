@@ -26,8 +26,6 @@ warm-flow:
   logic-delete-value: 1
   # 逻辑未删除字段（开启后默认为0）
   logic-not-delete-value: 0
-  ## 如果需要工作流共享业务系统权限，默认Authorization，如果有多个token，用逗号分隔
-  token-name: Authorization
   # 是否显示流程图顶部文字，默认为true：显示
   top-text-show: true
   # 内部已实现自动获取，失效时使用此配置（在使用mybatis扩展包时, 由于各数据库sql语句存在差异, 通过此配置兼容，默认为mysql）
@@ -57,6 +55,10 @@ warm-flow:
   # 执行器租约续期间隔（毫秒），默认 20000
   timer-lease-renew-interval: 20000
 ```
+
+::: tip 设计器接口鉴权
+`/warm-flow/**` 数据接口不再通过 `token-name` 透传业务 token。宿主必须实现 `DesignerAuthHandler` 并注册为 Bean，按 `isAuthorized` / `canWrite` / `canHandleTask` 分级裁决；未实现时数据接口统一返回 401，`/warm-flow-ui/**` 静态资源仍可匿名访问。详见[设计器接口鉴权](./designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler)。
+:::
 
 ::: tip 处理器「类路径」与「容器 Bean」的优先级（重要）
 `data-fill-handler-path` / `tenant-handler-path` / `permission-handler-path` / `status-mapper-path` 四个配置项都是**可选**的，引擎初始化时按下面的顺序取实现：

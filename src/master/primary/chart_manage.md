@@ -1,15 +1,15 @@
 # 流程图管理
 
 ::: tip
-**前提条件：仔细阅读[设计器集成]./designerIntroduced.html**
+**前提条件：仔细阅读[设计器集成](./designerIntroduced.html)**
 :::
 
 ## 1. 查看流程图
 ::: tip
-**1、流程图页面入口是访问后端地址(前后端不分离)：`ip:port/warm-flow-ui/index.html?id=${insId}&type=FlowChart&Authorization=token`**
+**1、流程图页面入口是访问后端地址(前后端不分离)：`ip:port/warm-flow-ui/index.html?id=${insId}&type=FlowChart`**
 - insId：流程实例id
 - type：查看流程图类型，固定写法
-- token：用户token，[共享后端权限(如token)]./designerIntroduced.html#_4-共享后端权限-如token
+- 鉴权：流程图页面与业务页面同源加载，登录 Cookie 自动携带；`/warm-flow/**` 数据接口由 [DesignerAuthHandler](./designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler) 裁决，不再在 URL 上传 token
 :::
 
 ::: code-tabs#shell
@@ -24,8 +24,6 @@
   </div>
 </template>
 <script>
-  import {getToken} from "@/utils/auth";
-
   export default {
     name: "WarmChart",
     props: {
@@ -44,7 +42,7 @@
         immediate: true, // 立即执行 handler 方法
         handler(newVal) {
           // 更新 url，添加时间戳防止缓存
-          this.url = `${process.env.VUE_APP_FLOW_API}/warm-flow-ui/index.html?id=${newVal}&type=FlowChart&Authorization=Bearer ${getToken()}`;
+          this.url = `${process.env.VUE_APP_FLOW_API}/warm-flow-ui/index.html?id=${newVal}&type=FlowChart`;
         }
       }
     },
@@ -63,7 +61,7 @@
 @tab 前后端不分离
 
 ```java
-可以直接访问后端接口加载页面，如：`ip:port/warm-flow-ui/index.html?id=${insId}&type=FlowChart&Authorization=token`
+可以直接访问后端接口加载页面，如：`ip:port/warm-flow-ui/index.html?id=${insId}&type=FlowChart`
 
 @Controller
 @RequestMapping("/warm-flow")
@@ -324,7 +322,6 @@ warm-flow:
 不管是设计器地址还是流程图地址，请求地址中上拼接`showGrid=true`，如：
 ```
 ${process.env.VUE_APP_FLOW_API}/warm-flow-ui/index.html?id=${newVal}&type=FlowChart&showGrid=true
-&Authorization=Bearer ${getToken()}
 ```
 
 ## 5. 暗黑模式

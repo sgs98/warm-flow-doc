@@ -10,17 +10,22 @@
 
 - 流程图合法性检验
 - 子流程
-- 重启流程
 - 动态修改流程
 - 并行任务驳回支持多个任务
 - 设计器可支持新增额外的文本
-- 票签会签功能支持顺序会签
 - 自定义节点类型（自动审批）
 
 
 ## 更新日志
 ### v2.1.1  2026-10-28
 - [升级指南](./upgrade_guide.md#v2-1-1)
+- **破坏性变更**：设计器 `/warm-flow/**` 数据接口强制鉴权，新增 `DesignerAuthHandler` SPI（`isAuthorized` / `canWrite` / `canHandleTask`）；未实现时全部返回 401，静态资源 `/warm-flow-ui/**` 仍可匿名访问
+- **破坏性变更**：删除 `warm-flow.token-name` 配置、前端 URL/localStorage token 透传、`WarmFlow.tokenName` / `WarmFlowVo.tokenNameList` 字段，以及 `WarmFlow.framework` / `FrameworkType` 和 `/warm-flow-ui/config` 接口；身份统一走同源 Cookie 或网关注入头
+- feat：新增组签 `cooperateType=group`，节点按 `nodeConfig.groupSign` 拆成多个审批组；组内任一成员通过即该组完成，全部组通过才流转，支持组间并行 / 顺序、组槽一人或多人转办、组签驳回清空全部组
+- feat：新增顺序会签 `cooperateType=sequence`，`flow_user.seq_no` 记录办理顺序，只有当前位可见、可办；票签提前达标时清退剩余顺序位
+- feat：新增驳回后直返，驳回发起节点配置 `nodeConfig.reject.afterApproval=RETURN_TO_REJECTOR` 后，返回节点重新审批通过直接回到驳回节点，中间普通 / 会签 / 票签 / 顺签 / 组签不重建本轮待办和历史；运行关联只存实例变量 `_wf_reject_return`，不新增表字段
+- feat：新增终态实例重启 `WorkflowService#restart(RestartCommand)`（原 `reset` 废弃保留）与 `TaskStatus.RESTART`；每次重启只新增目标待办和一条 `task_id=-1` 审计历史，旧历史不变
+- feat：Demo 接入登录认证与设计器鉴权，登录使用 HttpOnly Cookie，未登录访问 `/api/**` 与 `/warm-flow/**` 返回 401
 - feat：新增事件等待记录复活能力 `WorkflowService#reviveEvent(ReviveEventCommand)` / `EventWaitService#revive(Long id)`
 - feat：复活只允许 `DEAD → WAITING`，重试计数归零、清空租约、定时类事件按触发器重排期，`last_error` 保留死亡原因
 - feat：复活前校验目标仍有效——实例存在且激活、未越过事件节点；边界事件要求附着待办仍存在；`CANCELLED` 与 `TIMER_START` 不支持复活
@@ -38,7 +43,9 @@
 - 注意：终止归档的历史记录仍写实例终态码 `termination`（与 2.1.0 一致），这是任务维度目前唯一会出现实例码的位置，宿主字典需为它保留标签
 - update：设计器节点扩展属性长标签改为固定列宽折行显示，不再被面板裁掉左半截；单选 / 多选选项超长省略并悬浮显示全文
 - update：Demo 的 `HistoryVo` / `TaskVo` / `InstanceVo` 状态字段收口，任务维度只留 `taskStatus` / `taskStatusName`，实例维度只留 `flowStatusKey` / `flowStatusName`
-- 无表结构变更，不需要执行升级脚本
+- docs：新增[组签 / 顺序会签](../primary/collaboration.md)、[驳回后直返](../primary/reject_return.md)和[设计器接口鉴权](../primary/designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler)说明
+- 数据库：组签 / 顺序会签需要 `flow_user.seq_no` 与 `flow_node.cooperate_type`，MySQL 执行 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)，其它数据库按脚本内方言转换；存量数据不回填
+- 驳回直返不新增表或字段，但要求匹配数据源的 `PlatformTransactionManager`，外层事务使用 `READ_COMMITTED`
 
 ### v2.1.0  2026-10-24
 - [升级指南](./upgrade_guide.md#v2-1-0)

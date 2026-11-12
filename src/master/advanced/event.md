@@ -175,6 +175,31 @@
 }
 ```
 
+### 4.4、事件节点的 start 监听器
+
+`MESSAGE_CATCH` / `TIMER_CATCH` / `MESSAGE_BOUNDARY` / `TIMER_BOUNDARY` 到达时，引擎**先执行节点的 `start` 监听器，再解析后继和网关路由**。因此监听器写入的流程变量可以参与本次出口选择：
+
+```java
+@Component
+public class EventRouteListener implements Listener {
+
+    @Override
+    public void notify(ListenerVariable variable) {
+        if ("eventNode".equals(variable.getNode().getNodeCode())) {
+            // 变量参与后续条件网关求值
+            variable.getVariable().put("route", "manual");
+        }
+    }
+}
+```
+
+规则：
+
+- 实例已有变量和本次 payload 会先合并到监听器上下文；监听器可以读取当前值，再覆盖或补充。
+- 实例没有变量、payload 也为空时，类路径监听器**首次写入**的变量同样会进入执行上下文，不会丢失。
+- 边界事件仍要等后继 / 组签校验成功后才中断附着任务、删除办理人、取消等待并写历史；监听器抛错时不会提前中断旧任务。
+- 监听器配置走节点 `listenerType=start` + `listenerPath`，详见[监听器](./listener.md)。
+
 ## 5、开启事件能力
 
 ### 5.1、建表

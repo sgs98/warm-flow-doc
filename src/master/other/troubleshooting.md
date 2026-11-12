@@ -249,4 +249,31 @@ TaskService待办任务
 - **注意重试计数是累计的**：重复型事件成功一次不会清零 `retry_count`，长期运行的任务也可能因历史失败累积而 `DEAD`；复活会把计数归零。
 - **`DEAD` / `CANCELLED` 不会自动清理**：只有一次性事件成功后才会删除记录，这两类终态需要宿主按保留期清理。
 
+## 15、 设计器接口 401 / token 不生效
+
+- **本版本起 `/warm-flow/**` 数据接口默认拒绝**：必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Spring Bean；未实现时设计器读取、保存、办理都返回 401。`/warm-flow-ui/**` 静态资源不受影响。
+- **token 透传已移除**：`warm-flow.token-name`、URL `Authorization` 参数、localStorage token 和 `/warm-flow-ui/config` 都已删除；继续传 URL token 不会恢复旧机制。
+- **身份来源**：同源 HttpOnly Cookie，或网关认证后注入的内部请求头；由 `DesignerAuthHandler` 读取。不要信任可伪造的 `X-User-Name`。
+- **分级检查**：能打开设计器但仍不能保存 / 办理时，分别检查 `canWrite()`（定义与表单写入）和 `canHandleTask()`（`/warm-flow/execute/handle`）。
+- **iframe 跨域**：前后端分域时 Cookie 的 Domain / Path 要覆盖流程服务，或改由网关注入身份头。
+
+## 16、 驳回后直返未生效或报错
+
+- **配置位置**：规则写在**驳回发起节点**的 `nodeConfig.reject.afterApproval`，不是退回目标节点。`REPLAY` 或缺失为重走，`RETURN_TO_REJECTOR` 开启直返，其它非空值会报错。
+- **旧业务字段**：含 `reject.afterApproval` 的历史业务对象会被识别为规则；升级前先迁移同名业务键。`schemaVersion` 不参与识别，不能用它隔离。
+- **实际驳回目标**：直返按实际退回目标计算返回区间；`anyNodeSkip` / REJECT 线配置不对时会走不到预期区间。
+- **并行区间**：返回区间跨并行 / 包容网关，或仍有其它节点并行待办时，引擎主动按整体退回重走，不记录直返关联。
+- **不支持区间**：串行网关、服务任务、事件、附着边界事件和嵌套直返会明确拒绝；失败时不会留下部分待办 / 历史 / 用户 / 等待。
+- **事务**：直返要求匹配数据源的 `PlatformTransactionManager`，外层事务使用 `READ_COMMITTED`；无事务管理器或隔离级别不兼容会在写前拒绝。
+- **关联变量**：运行关联在 `flow_instance.variable._wf_reject_return`，不是 `def_json`；业务方不要修改，流程结束 / 终止 / 重启后会清理。
+
+## 17、 组签节点没人可办或越序不可办
+
+- **节点配置**：`cooperate_type='group'`、`permission_flag` 为空、`node_ratio='0'`，审批组写在 `nodeConfig.groupSign`。
+- **成员展开为空**：宿主 `PermissionHandler#resolveGroupHandlers` 必须把 `user:` / `dept:` / 角色展开成具体用户；展开不到人的标识会被丢弃，全部为空时该次到达失败。
+- **顺序组签**：只有当前最小 `seq_no` 的组可见、可办；后续组查询待办为空、越序调用被拒绝，这是预期行为。
+- **转办**：按组槽位整体替换，目标保留原 `seq_no`；目标已在审批 / 转办 / 委托队列时会被拒绝。
+- **禁用动作**：组签不支持加签、减签、委托、任意跳转和自动审批；按钮隐藏不代表服务端放行，直调仍会拒绝。
+- **旧引擎**：旧版本不识别 `group`，会把组签当成无办理人的或签节点；组签定义只能发布到当前版本。
+
 </div>

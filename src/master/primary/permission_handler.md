@@ -55,8 +55,18 @@ public interface PermissionHandler {
         return convertPermissions(handlers);
     }
 
+    /**
+     * 解析组签成员：把组内配置的 user:/dept:/role: 等标识展开成具体办理人。
+     * 默认复用 convertPermissions；返回值由 core 清理空值并在组内去重。
+     */
+    default List<String> resolveGroupHandlers(List<String> handlers) {
+        return convertPermissions(handlers);
+    }
+
 }
 ```
+
+组签成员必须在这里展开成与 `getHandler()` 相同命名空间的具体用户；返回空集合表示该组没有可办理成员，节点到达会失败。详见[组签](./collaboration.md#_7、组签)。
 
 ## 2、编写PermissionHandler实现类
 

@@ -22,8 +22,8 @@
 ```
 
 ## 2. 单体项目
-### 2.1 后端放行部分路径
-> 这个路径需要放行，否则无法访问，`/warm-flow-ui/**`, `/warm-flow/**`
+### 2.1 后端认证与静态资源放行
+> 只放行设计器静态资源 `/warm-flow-ui/**`。`/warm-flow/**` 数据接口必须经过登录认证，并由 `DesignerAuthHandler` 做分级裁决；不要再整体匿名放行。
 
 ::: code-tabs#shell
 
@@ -37,9 +37,9 @@ protected SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exce
             .......
             // 注解标记允许匿名访问的url
             .authorizeHttpRequests((requests) -> {
-                // 后端请求，静态资源，可匿名访问
-                requests.antMatchers("/warm-flow-ui/**", "/warm-flow/**").permitAll()
-                        // 除上面外的所有请求全部需要鉴权认证
+                // 设计器静态资源可匿名访问；数据接口仍需登录
+                requests.antMatchers("/warm-flow-ui/**").permitAll()
+                        // 除静态资源外的所有请求全部需要鉴权认证
                         .anyRequest().authenticated();
             })
             ......
@@ -58,7 +58,7 @@ public class SaTokenConfigure implements WebMvcConfigurer {
         registry.addInterceptor(new SaInterceptor(handle -> StpUtil.checkLogin()))
                 .addPathPatterns("/**")
                 // 以上是sa-token案例，下面才是需要排除的地址
-                .excludePathPatterns("/warm-flow-ui/**", "/warm-flow/**");
+                .excludePathPatterns("/warm-flow-ui/**");
     }
 }
 ```
@@ -76,10 +76,10 @@ public class ShiroConfig {
     public ShiroFilterFactoryBean shiroFilterFactoryBean(SecurityManager securityManager) {
         CustomShiroFilterFactoryBean shiroFilterFactoryBean = new CustomShiroFilterFactoryBean();
         ......
-        // 后端请求，静态资源，可匿名访问
+        // 设计器静态资源可匿名访问；数据接口仍需登录
         LinkedHashMap<String, String> filterChainDefinitionMap = new LinkedHashMap<>();
         filterChainDefinitionMap.put("/warm-flow-ui/**", "anon");
-        filterChainDefinitionMap.put("/warm-flow/**", "anon");
+        filterChainDefinitionMap.put("/warm-flow/**", "authc");
 
         shiroFilterFactoryBean.setFilterChainDefinitionMap(filterChainDefinitionMap);
         return shiroFilterFactoryBean;
@@ -91,13 +91,13 @@ public class ShiroConfig {
 
 ### 2.2. 前端引入设计器
 ::: tip
-**1、设计器页面入口是访问后端地址(前后端不分离)：`ip:port/warm-flow-ui/index.html?id=${definitionId}&onlyDesignShow=${onlyDesignShow}&Authorization=${token}`**
+**1、设计器页面入口是访问后端地址(前后端不分离)：`ip:port/warm-flow-ui/index.html?id=${definitionId}&onlyDesignShow=${onlyDesignShow}`**
 - definitionId：流程定义id，<span class="wf-em">如果没传，则认定是新增流程，会初始化流程节点，否则则是编辑或者查看</span>
 - onlyDesignShow：是否独显流程设计，传true单独访问流程设计器，不显示流程基础信息
 - disabled：是否可编辑 , true:不可标记 false:可标记 (本身warm-flow工作流内部会通过发布状态自行判断是否可以编辑，但是如果是需要查看的场景可以单独可控制)
 - theme： 主题，默认是theme-light， 可选值：theme-light：浅色, theme-dark：深色
 - darkColors：深色主题颜色，比如想要使用#111827作为背景颜色，可以传入darkColors=111827
-- token：用户token，[共享后端权限(如token)](./designerIntroduced.html#_4-共享后端权限-如token)
+- 身份与鉴权：设计器与业务页面同源加载，登录 Cookie 自动携带；数据接口由 `DesignerAuthHandler` 裁决，不再在 URL 上传 token
 :::
 
 ::: code-tabs#shell
@@ -111,8 +111,6 @@ public class ShiroConfig {
   </div>
 </template>
 <script>
-  import {getToken} from "@/utils/auth";
-
   export default {
     name: "WarmFlow",
     data() {
@@ -129,8 +127,7 @@ public class ShiroConfig {
       // 是否可编辑 , true:不可编辑  false:可编辑  (本身warm-flow工作流内部会通过发布状态自行判断是否可以编辑，但是如果是需要查看的场景可以单独可控制)
       const disabled = this.$route.query.disabled
       const themeParam = '&theme=theme-dark'
-      const baseUrl = `${process.env.VUE_APP_FLOW_API}/warm-flow-ui/index.html?id=${id}&onlyDesignShow=${onlyDesignShow}&disabled=${disabled}${themeParam}`;
-      this.url = baseUrl + `&Authorization=Bearer ` + getToken();
+      this.url = `${process.env.VUE_APP_FLOW_API}/warm-flow-ui/index.html?id=${id}&onlyDesignShow=${onlyDesignShow}&disabled=${disabled}${themeParam}`;
       window.addEventListener("message", this.handleMessage);
     },
     beforeDestroy() {
@@ -237,12 +234,12 @@ function detail(dictId) {
 :::
 
 ## 3. 微服务集成
-微服务集成原来和单体类似，都是后端放行部分路径，前端加载页面，<span style="color: red;">比如以RuoYi-Cloud为例</span>
+微服务集成与单体类似：网关统一认证后转发，前端加载同源设计器页面。只把设计器静态资源加入网关白名单，`/warm-flow/**` 数据接口仍需认证并由 `DesignerAuthHandler` 裁决。<span style="color: red;">比如以RuoYi-Cloud为例</span>
 
-### 2.1 后端放行部分路径
-> 与单体不同，需要在gateway里面放行
+### 3.1 后端认证与静态资源放行
+> 与单体不同，只需要在 gateway 放行设计器静态资源；数据接口走网关认证，再进入 `DesignerAuthHandler`
 
-```yaml {12-13}
+```yaml {12}
 # 安全配置
 security:
   # 不校验白名单
@@ -255,8 +252,9 @@ security:
       - /*/v3/api-docs
       - /csrf
 	  - /warm-flow-ui/**
-	  - /warm-flow/**
 ```
+
+> 网关认证后可通过内部请求头或 Cookie 传递当前用户；`DesignerAuthHandler` 从该身份判断 `isAuthorized` / `canWrite` / `canHandleTask`。不要直接把 `/warm-flow/**` 暴露为匿名路径。
 
 <br/>
 
@@ -343,19 +341,48 @@ spring:
 
 <br>
 
-## 4. 共享后端权限(如token)
-- 后端放行路径`/warm-flow-ui/**,/warm-flow/**`，改为只放行一个`/warm-flow-ui/**`
-- 在前端加载设计器页面路径后面，追加&Authorization=${token}，token是业务系统的token，可追加多个token
-- yml中配置`warm-flow.token-name=Authorization`,每次请求会把token, set到header的`Authorization`上，多个token用逗号分隔
-- 请注意：请求中的token的名称或者key，要和后端yml中配置一致
-```yml
-# warm-flow工作流配置
-warm-flow:
-  ......
-  ## 如果需要工作流共享业务系统权限，默认Authorization，如果有多个token，用逗号分隔
-  token-name: Authorization
-  ......
+## 4. 设计器接口鉴权（DesignerAuthHandler）
+
+本版本起，`/warm-flow/**` 数据接口**默认拒绝**：宿主必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Spring Bean，否则所有设计器数据接口返回 401。`/warm-flow-ui/**` 静态资源仍可匿名访问。
+
+```java
+@Component
+public class DesignerAuthHandlerImpl implements DesignerAuthHandler {
+
+    @Override
+    public boolean isAuthorized() {
+        // 从会话 / Cookie / 网关注入头识别当前用户
+        return currentUser() != null;
+    }
+
+    @Override
+    public boolean canWrite() {
+        // 保存流程定义、写入表单配置
+        return currentUser() != null && currentUser().isFlowAdmin();
+    }
+
+    @Override
+    public boolean canHandleTask() {
+        // 设计器直接办理任务：结合任务办理权限判断
+        return isAuthorized();
+    }
+}
 ```
+
+| 方法 | 裁决范围 |
+| --- | --- |
+| `isAuthorized()` | 所有设计器数据接口的登录态 |
+| `canWrite()` | `/warm-flow/save-json`、`/warm-flow/form-content` 等写操作；默认同 `isAuthorized()` |
+| `canHandleTask()` | `/warm-flow/execute/handle` 直接办理任务；默认同 `canWrite()` |
+
+注意：
+
+- 身份只来自服务端会话 / 签名 Cookie / 网关注入头，**不要信任可伪造的 `X-User-Name` 请求头**。
+- 设计器通过同源 iframe 加载，登录 Cookie 自动携带，前端无需在 URL 或 localStorage 保存 token。
+- 旧版的 `warm-flow.token-name` 配置、URL `Authorization` token 透传和 `/warm-flow-ui/config` 接口已移除；配置项仍残留不会恢复该机制。
+- 前后端分域部署时，Cookie 的 Domain / Path 需覆盖流程服务，或由网关认证后注入内部请求头，再由 `DesignerAuthHandler` 读取裁决。
+- `/warm-flow/execute/handle` 还需要在业务层校验「当前登录人 == 任务办理人」，不能只依赖登录状态。
+- 完整接口敏感级别和上线检查清单见 [设计器接口安全接入](https://github.com/sgs98/warm-flow/blob/main/warm-flow-plugin/warm-flow-plugin-ui/warm-flow-plugin-ui-sb-web/README.md)。
 
 ## 5. 设计器办理人选择框接入
 > 给任务节点设置哪些权限的人可以办理，实现接口提供给设计器

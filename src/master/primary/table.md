@@ -91,7 +91,7 @@ Warm-Flow的表结构设计简洁明了，主要分为流程定义相关表和�
 | 8     | target_node_code | 目标节点编码                                                 | VARCHAR(200) |          |          |            |              |
 | 9     | target_node_name | 结束节点名称                                                 | VARCHAR(200) |          |          |            |              |
 | 10    | approver        | 审批者                                                       | VARCHAR(40)  |          |          |            |              |
-| 11    | cooperate_type  | 协作方式（none无 transfer转办 delegate委派 add_signer加签 remove_signer减签；行为维度，结果见 flow_status） | VARCHAR(20)  |          | √        | 'none'     |              |
+| 11    | cooperate_type  | 协作动作（none无 transfer转办 delegate委派 add_signer加签 remove_signer减签；会签/票签由 node_ratio 表达，顺序/组签为节点配置，不写本列） | VARCHAR(20)  |          | √        | 'none'     |              |
 | 12    | collaborator    | 协作人                                                       | VARCHAR(500) |          |          |            |              |
 | 13    | skip_type       | 流转类型（PASS通过 REJECT退回 NONE无动作）                   | VARCHAR(10)  |          | √        |            |              |
 | 14    | flow_status     | 任务状态（pending待审批 pass通过 auto_pass自动审批 back退回 invalid失效 take_back拿回 copy抄送；2.1.1 起终止归档写 termination） | VARCHAR(20)  |          | √        |            |              |
@@ -139,24 +139,25 @@ Warm-Flow的表结构设计简洁明了，主要分为流程定义相关表和�
 | 5     | node_name       | 流程节点名称                                                 | VARCHAR(100) |          |          |            |              |
 | 6     | permission_flag | 权限标识（权限类型:权限标识，可以多个，用@@隔开)             | VARCHAR(200) |          |          |            |              |
 | 7     | node_ratio      | 流程签署比例值                                               | VARCHAR(200) |          |          |            |              |
-| 8     | coordinate      | 坐标                                                         | VARCHAR(100) |          |          |            |              |
-| 9     | any_node_skip   | 任意结点跳转                                                 | VARCHAR(100) |          |          |            |              |
-| 10    | listener_type   | 监听器类型                                                   | VARCHAR(100) |          |          |            |              |
-| 11    | listener_path   | 监听器路径                                                   | VARCHAR(400) |          |          |            |              |
-| 12    | form_custom     | 审批表单是否自定义（Y是 N否）                                | CHAR(1)      |          |          | 'N'        |              |
-| 13    | form_path       | 审批表单路径                                                 | VARCHAR(100) |          |          |            |              |
-| 14    | create_time     | 创建时间                                                     | DATETIME     |          |          |            |              |
-| 15    | create_by       | 创建人                                                       | VARCHAR(64)  |          |          |            |              |
-| 16    | update_time     | 更新时间                                                     | DATETIME     |          |          |            |              |
-| 17    | update_by       | 更新人                                                       | VARCHAR(64)  |          |          |            |              |
-| 18    | ext             | 节点扩展属性                                                 | TEXT         |          |          |            |              |
-| 19    | node_config     | 节点配置（服务任务、事件、节点默认变量等引擎节点配置json）   | TEXT         |          |          |            |              |
-| 20    | event_type      | 事件类型（取值见[流程事件与内置定时器](../advanced/event.md)，空表示无事件） | VARCHAR(40)  |          |          |            |              |
-| 21    | event_name      | 事件名称（消息事件使用；错误事件存错误码，可空表示通配）     | VARCHAR(100) |          |          |            |              |
-| 22    | attached_to_node_code | 边界事件附着的任务节点编码                             | VARCHAR(100) |          |          |            |              |
-| 23    | interrupting    | 边界事件是否中断型（1中断 0非中断）                          | TINYINT(1)   |          |          |            |              |
-| 24    | del_flag        | 删除标志                                                     | CHAR(1)      |          |          | '0'        |              |
-| 25    | tenant_id       | 租户id                                                       | VARCHAR(40)  |          |          |            |              |
+| 8     | cooperate_type  | 多人审批办理顺序（parallel 并行 sequence 顺序；组签为 group） | VARCHAR(20)  |          |          |            |              |
+| 9     | coordinate      | 坐标                                                         | VARCHAR(100) |          |          |            |              |
+| 10    | any_node_skip   | 任意结点跳转                                                 | VARCHAR(100) |          |          |            |              |
+| 11    | listener_type   | 监听器类型                                                   | VARCHAR(100) |          |          |            |              |
+| 12    | listener_path   | 监听器路径                                                   | VARCHAR(400) |          |          |            |              |
+| 13    | form_custom     | 审批表单是否自定义（Y是 N否）                                | CHAR(1)      |          |          | 'N'        |              |
+| 14    | form_path       | 审批表单路径                                                 | VARCHAR(100) |          |          |            |              |
+| 15    | create_time     | 创建时间                                                     | DATETIME     |          |          |            |              |
+| 16    | create_by       | 创建人                                                       | VARCHAR(64)  |          |          |            |              |
+| 17    | update_time     | 更新时间                                                     | DATETIME     |          |          |            |              |
+| 18    | update_by       | 更新人                                                       | VARCHAR(64)  |          |          |            |              |
+| 19    | ext             | 节点扩展属性                                                 | TEXT         |          |          |            |              |
+| 20    | node_config     | 节点配置（服务任务、事件、节点默认变量等引擎节点配置json）   | TEXT         |          |          |            |              |
+| 21    | event_type      | 事件类型（取值见[流程事件与内置定时器](../advanced/event.md)，空表示无事件） | VARCHAR(40)  |          |          |            |              |
+| 22    | event_name      | 事件名称（消息事件使用；错误事件存错误码，可空表示通配）     | VARCHAR(100) |          |          |            |              |
+| 23    | attached_to_node_code | 边界事件附着的任务节点编码                             | VARCHAR(100) |          |          |            |              |
+| 24    | interrupting    | 边界事件是否中断型（1中断 0非中断）                          | TINYINT(1)   |          |          |            |              |
+| 25    | del_flag        | 删除标志                                                     | CHAR(1)      |          |          | '0'        |              |
+| 26    | tenant_id       | 租户id                                                       | VARCHAR(40)  |          |          |            |              |
 
 ### 1.3.5 **flow_event_wait [**事件等待表**]**
 
@@ -240,9 +241,10 @@ Warm-Flow的表结构设计简洁明了，主要分为流程定义相关表和�
 | 2     | type            | 人员类型（1待办任务的审批人权限 2待办任务的转办人权限 3待办任务的委托人权限 4待办任务的抄送人） | CHAR(1)      |          | √        |            |              |
 | 3     | processed_by    | 权限人                                                       | VARCHAR(80)  |          |          |            |              |
 | 4     | associated      | 关联id（待办任务id；抄送人记录为 flow_his_task.id）            | BIGINT       |          | √        |            |              |
-| 5     | create_time     | 创建时间                                                     | DATETIME     |          |          |            |              |
-| 6     | create_by       | 创建人                                                       | VARCHAR(80)  |          |          |            |              |
-| 7     | update_time     | 更新时间                                                     | DATETIME     |          |          |            |              |
-| 8     | update_by       | 更新人                                                       | VARCHAR(64)  |          |          |            |              |
-| 9     | del_flag        | 删除标志                                                     | CHAR(1)      |          |          | '0'        |              |
-| 10    | tenant_id       | 租户id                                                       | VARCHAR(40)  |          |          |            |              |
+| 5     | seq_no          | 办理顺序号（同一任务内从 0 递增；顺序会签使用，组签为组下标，其它协作方式不参与逻辑） | INT          |          |          |            |              |
+| 6     | create_time     | 创建时间                                                     | DATETIME     |          |          |            |              |
+| 7     | create_by       | 创建人                                                       | VARCHAR(80)  |          |          |            |              |
+| 8     | update_time     | 更新时间                                                     | DATETIME     |          |          |            |              |
+| 9     | update_by       | 更新人                                                       | VARCHAR(64)  |          |          |            |              |
+| 10    | del_flag        | 删除标志                                                     | CHAR(1)      |          |          | '0'        |              |
+| 11    | tenant_id       | 租户id                                                       | VARCHAR(40)  |          |          |            |              |

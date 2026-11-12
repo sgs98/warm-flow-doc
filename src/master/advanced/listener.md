@@ -394,3 +394,9 @@ public void notify(ListenerVariable variable) {
     }
 }
 ```
+
+### 5.3、事件节点的 start 监听器
+
+`MESSAGE_CATCH` / `TIMER_CATCH` / `MESSAGE_BOUNDARY` / `TIMER_BOUNDARY` 到达时，引擎先执行节点的 `start` 监听器，再解析后继和网关路由。监听器写入的流程变量会参与本次出口选择；实例没有变量、payload 也为空时，类路径监听器首次写入的变量同样不会丢失。边界事件仍要等后继 / 组签校验成功后才中断旧任务。
+
+详见[流程事件与内置定时器 · 事件节点的 start 监听器](./event.md#_4-4、事件节点的-start-监听器)。

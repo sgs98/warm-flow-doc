@@ -23,9 +23,9 @@
 | 撤销 | `cancel` | | 失效 | `invalid` |
 | 已完成 | `finish` | | 拿回 | `take_back` |
 | 已退回 | `back` | | 抄送 | `copy` |
-| 重启 | `restart` | | | |
+| 重启 | `restart` | | 重启 | `restart` |
 
-协作动作 `CooperateType`：`none` 无、`transfer` 转办、`delegate` 委派、`add_signer` 加签、`remove_signer` 减签。会签 / 票签是节点的多人审批模式（由 `node_ratio` 决定），不是协作动作；抄送结果记在任务状态 `copy`，也不落 `cooperate_type`。
+协作动作 `CooperateType`：`none` 无、`transfer` 转办、`delegate` 委派、`add_signer` 加签、`remove_signer` 减签。会签 / 票签是节点的多人审批模式（由 `node_ratio` 决定），不是协作动作；顺序会签 / 组签由 `flow_node.cooperate_type=sequence/group` 表达，也不写入历史协作列。抄送结果记在任务状态 `copy`，同样不落 `cooperate_type`。
 
 `FlowStatus` 的终态只有 `finish` / `termination` / `invalid`。`cancel`（撤销）和 `back`（已退回）都不是终态，实例仍可修改后继续办理；不要把撤销误判为终态。
 
@@ -144,5 +144,5 @@ FlowEngine.workflow().complete(command);
 - `FlowStatus` 只保留实例状态；`TaskStatus` 独立表达任务结果，`CooperateType` 只表达协作动作；
 - 扩展点由 `FlowStatusMapper` 更名为 `StatusMapper`，配置项 `flow-status-mapper-path` 改为 `status-mapper-path`；
 - 落库编码由数字改为小写英文，存量数据必须迁移。MySQL 直接按顺序执行 [`warm-flow_2.1.0.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.0.sql)，其他数据库按对应方言转换；迁移映射见[升级指南](../other/upgrade_guide.md#v2-1-0)；
-- 2.1.1 起任务状态不再被实例状态污染：待办固定按任务维度落码，撤回归档由 `cancel` 改为 `back`；只改 jar 版本号即可，无表结构变更，详见[升级指南](../other/upgrade_guide.md#v2-1-1)；
+- 2.1.1 起任务状态不再被实例状态污染：待办固定按任务维度落码，撤回归档由 `cancel` 改为 `back`；该状态维度修正本身无表结构变更，但 2.1.1 的设计器鉴权、组签 / 顺序会签升级另有要求，详见[升级指南](../other/upgrade_guide.md#v2-1-1)；
 - 宿主按旧数字码写的查询、统计与报表 SQL 需同步调整。

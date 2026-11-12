@@ -32,6 +32,7 @@ export default sidebar({
                 'primary/gateway.md',
                 'primary/condition.md',
                 'primary/collaboration.md',
+                'primary/reject_return.md',
             ],
         },
         {

@@ -183,8 +183,10 @@ public void transfer() {
     TransferCommand command = new TransferCommand();
     command.setOperator(new OperatorContext("1"));
     command.setTaskId(getTaskId());
-    // 转办只能指定一个办理人
+    // 单目标兼容写法
     command.setTargetHandler("2");
+    // 多目标 / 组签槽位转办：command.setTargetHandlers(List.of("2", "3"));
+    // 顺签节点只允许单目标；普通非顺签与组签支持多目标
     command.setMessage("转办");
     FlowEngine.workflow().transfer(command);
 }

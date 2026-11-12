@@ -12,14 +12,26 @@
 
 :::
 ### v2.1.1
+::: warning 本次存在破坏性变更，升级前请先阅读本节
+- **破坏性变更（设计器鉴权）**：`/warm-flow/**` 数据接口默认拒绝，宿主必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Bean（`isAuthorized` / `canWrite` / `canHandleTask` 三级裁决）；未实现时所有数据接口返回 401。`/warm-flow-ui/**` 静态资源仍可匿名访问。此前整体放行 `/warm-flow/**` 的宿主升级后必须补实现，否则设计器无法读取或保存。
+- **破坏性变更（token 透传移除）**：删除 `warm-flow.ui.token-name` / `warm-flow.token-name` 配置、前端 URL / localStorage token 透传、`WarmFlow.tokenName`、`WarmFlowVo.tokenNameList` 字段；同时删除 `WarmFlow.framework` / `FrameworkType` 与 `/warm-flow-ui/config` 接口。身份统一走同源 HttpOnly Cookie 或网关注入头，由 `DesignerAuthHandler` 读取；仍带 `Authorization` URL 参数不会恢复旧机制。
+- **数据库（组签 / 顺序会签）**：需要 `flow_user.seq_no` 与 `flow_node.cooperate_type` 两列。MySQL 执行 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)；Oracle / PostgreSQL / SQL Server 按脚本内对应方言转换。存量数据不回填：旧任务按并行处理，旧定义运行时兼容 `@@sequence` 后缀。
+- **新增能力（组签）**：节点 `cooperate_type='group'` + `node_config.groupSign`，组内任一成员通过即该组完成，全部组通过才流转；组签节点不支持加签、减签、委托、任意跳转和自动审批，旧引擎不识别 `group`，只能发布到当前版本。
+- **新增能力（顺序会签）**：节点 `cooperate_type='sequence'`，`flow_user.seq_no` 记录顺序位；只有当前位可见、可办，越序调用拒绝。
+- **新增能力（驳回后直返）**：驳回发起节点配置 `nodeConfig.reject.afterApproval=RETURN_TO_REJECTOR`。升级前检查历史业务数据中的同名 `reject` 对象属性——带 `afterApproval=RETURN_TO_REJECTOR` 的对象会被识别为直返规则，其它非空模式会在校验时报错；同名业务键需先迁移。参与外层业务事务时外层需声明 `READ_COMMITTED`；无事务管理器、隔离级别不兼容或无法确认时直返写操作会被拒绝，默认重走不受影响。
+- **新增能力（终态实例重启）**：`WorkflowService#restart(RestartCommand)` 将 `finish` / `termination` / `invalid` 实例恢复到指定普通人工节点；原 `reset(ResetCommand)` 保留但已废弃。`TaskStatus` 新增 `restart`，对任务状态做穷举 `switch` 表达式的宿主需补分支。
+- **Demo 登录**：Demo 前端改为登录后 HttpOnly Cookie 会话，`X-User-Name` 与 body `user` 不再作为身份来源；仅演示工程行为，不影响引擎 SDK 接入方。
+:::
+
 - **新增能力（事件等待复活）**：`WorkflowService#reviveEvent(ReviveEventCommand)` / `EventWaitService#revive(Long id)` 只把 `DEAD` 置回 `WAITING`——重试计数归零、清空 `retry_at` / 租约，定时类事件按触发器从当前时间重排期，`last_error` 保留死亡原因；`CANCELLED` 与 `TIMER_START` 不支持复活（后者请重新发布或挂起后激活定义）。
 - **自定义 ORM 适配需要留意**：`FlowEventWaitDao#revive(id, version, now, nextTriggerAt)` 提供默认实现，未适配的实现在调用复活时抛「未适配事件等待复活」，其余定时 / 消息 / 错误事件功能不受影响；自实现 DAO 请按 `id + version + status = DEAD` 条件补齐。
-- **只改 jar 版本号即可**：`2.1.0` → `2.1.1`，无公共 API 签名、实体字段与表结构变更，**不需要执行任何 SQL 脚本**。
+- **升级步骤**：`2.1.0` → `2.1.1` 不是只改 jar 版本号。必须补实现 `DesignerAuthHandler`、移除 token-name / URL token 配置；使用组签或顺序会签时执行 `warm-flow_2.1.2.sql` 增加 `flow_user.seq_no` 与 `flow_node.cooperate_type`。公共 API 还移除了 `WarmFlow.tokenName` / `framework`、`WarmFlowVo.tokenNameList` 与 `FrameworkType`，下游若引用需同步删除。
+- **驳回直返**：不新增表或字段；启用前迁移同名业务 `reject` 属性，并确认事务管理器与隔离级别满足要求（见上）。
 - **行为变更（任务状态维度收口）**：新建待办的 `flow_task.flow_status` 不再跟随实例状态。此前定时启动等「实例已进入 `waiting`、同时创建首个待办」的链路会把实例码 `waiting` 直接写进待办行，现只按任务维度推导，普通审批节点的待办固定 `pending`；审批留痕 `flow_his_task.flow_status` 同理，只记任务维度编码，不再回落实例状态。
 - **查询口径要改**：按 `flow_status = 'waiting'` 查待办或已办的宿主 SQL，改查 `pending`；实例进展一律读 `flow_instance.flow_status`。
 - **行为变更（撤回归档）**：被撤回归档的 `flow_his_task.flow_status` 由 2.1.0 的 `cancel` 改为按退回语义推导的 `back`；实例维度仍是 `cancel`。因此上文 [v2.1.0](#v2-1-0) 迁移表里「撤回归档可能写 `cancel`，是任务维度唯一会出现的实例码」这句从 2.1.1 起不再成立——任务维度目前的例外是**终止归档仍写实例终态码 `termination`**，宿主字典需为它保留标签。
 - **存量数据**：2.1.0 上已经落库的被污染数据（`flow_task.flow_status` 落成 `waiting` 等实例码）引擎不会自动修正，需要宿主自行按实例状态回填；新发起的流程不再产生。
-- **设计器**：节点扩展属性的长标签改为固定列宽折行显示（原先被面板裁掉左半截），单选 / 多选选项超长省略并悬浮显示全文。二开设计器的话请自行同步。
+- **设计器**：节点扩展属性的长标签改为固定列宽折行显示（原先被面板裁掉左半截），单选 / 多选选项超长省略并悬浮显示全文；新增「驳回后续」配置与组签属性面板。二开设计器的话请自行同步。
 
 ### v2.1.0
 ::: warning 本次存在破坏性变更，升级前请先阅读本节
