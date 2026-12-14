@@ -25,6 +25,8 @@
 | 已退回 | `back` | | 抄送 | `copy` |
 | 重启 | `restart` | | 重启 | `restart` |
 
+`take_back` 是历史兼容状态码，当前引擎没有独立拿回操作，也不会主动写入此状态。
+
 协作动作 `CooperateType`：`none` 无、`transfer` 转办、`delegate` 委派、`add_signer` 加签、`remove_signer` 减签。会签 / 票签是节点的多人审批模式（由 `node_ratio` 决定），不是协作动作；顺序会签 / 组签由 `flow_node.cooperate_type=sequence/group` 表达，也不写入历史协作列。抄送结果记在任务状态 `copy`，同样不落 `cooperate_type`。
 
 `FlowStatus` 的终态只有 `finish` / `termination` / `invalid`。`cancel`（撤销）和 `back`（已退回）都不是终态，实例仍可修改后继续办理；不要把撤销误判为终态。

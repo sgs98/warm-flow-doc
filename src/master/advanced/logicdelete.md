@@ -61,9 +61,9 @@ warm-flow:
   logic-delete: false
 ```
 
-> `logic-delete: false` 时，starter 自动注册 `WarmFlowPostInitTableInfoHandler`，在表信息初始化阶段关闭流程表（`flow_definition`、`flow_node`、`flow_skip`、`flow_instance`、`flow_task`、`flow_his_task`、`flow_user`）的 `withLogicDelete`，删除操作变为物理删除。
+> `logic-delete: false` 时，starter 自动注册 `WarmFlowPostInitTableInfoHandler`，在表信息初始化阶段关闭引擎流程表（`flow_definition`、`flow_node`、`flow_skip`、`flow_instance`、`flow_task`、`flow_his_task`、`flow_user`、`flow_event_wait`、`flow_form`）的 `withLogicDelete`，删除操作变为物理删除。
 >
-> `flow_form` 不在该清单内，仍按 MyBatis-Plus 自身的 `@TableLogic` 执行逻辑删除。
+> 未使用的可选表无需创建；配置影响实体已注册且对应表已创建的流程表。
 
 ::: danger 注意事项
 关闭逻辑删除后，MyBatis-Plus 的查询也不再拼接 `del_flag` 条件。切换物理删除模式前，请先清理历史逻辑删除数据，否则已删除的数据会重新出现在查询结果中。
@@ -74,7 +74,7 @@ warm-flow:
 
 ## 3、通用逻辑删除
 
-> 当所用 ORM 扩展包自身不提供逻辑删除时（如 MyBatis 扩展包），可通过此方式开启；MyBatis-Plus 走自身的 `@TableLogic`，不读取该配置
+> 当所用 ORM 扩展包自身不提供逻辑删除时（如 MyBatis 扩展包），可用通用逻辑删除值；MyBatis-Plus 使用实体上的 `@TableLogic` 值，不读取 `logic-delete-value` / `logic-not-delete-value`，但 `logic-delete` 开关仍有效。
 
 ```yaml
 # warm-flow工作流配置

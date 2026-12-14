@@ -49,6 +49,8 @@ Warm-Flow的表结构设计简洁明了，主要分为流程定义相关表和�
 | `flow_task.flow_status`     | 任务状态 | `pending` 待审批、`pass` 通过、`auto_pass` 自动审批、`back` 退回、`invalid` 失效、`take_back` 拿回、`copy` 抄送 |
 | `flow_his_task.flow_status` | 任务状态 | 同上；2.1.2 起新增 `restart` 重启审计（`task_id=-1`）。2.1.0 的撤回归档曾写实例码 `cancel`，2.1.1 起改为 `back`，目前唯一例外是终止归档写 `termination` |
 
+`take_back` 是兼容保留的任务状态码；当前引擎没有独立的拿回操作或写入路径，不应据此认为 SDK 提供拿回接口。
+
 实例与任务是两张表、两套独立编码空间，即使编码字面相同也不能混用；例如任务通过是 `pass`，实例已完成是 `finish`。宿主想换成自己的编码见 [自定义流程状态](../enhance/customstatus.md)。
 
 `WorkflowService#restart` 默认把实例恢复为 `waiting`，把重启审计历史记为任务状态 `restart`；实例枚举中的 `restart` 是保留编码，不是该操作的默认实例状态。2.1.2 起还需要新增 `flow_node.cooperate_type` 与 `flow_user.seq_no`，从旧版本直接升级到 2.1.3 同样需要，升级前按[升级指南](../other/upgrade_guide.md#v2-1-2)核对字段。
