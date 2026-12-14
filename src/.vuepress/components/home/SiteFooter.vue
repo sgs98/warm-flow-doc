@@ -17,7 +17,7 @@
         <div>
           <span>关于</span>
           <a :href="`${base}master/other/team.html`">团队</a>
-          <a :href="`${base}master/introduction/license.html`">License · MIT</a>
+          <a :href="`${base}master/introduction/license.html`">Apache License 2.0</a>
           <a :href="`${base}master/other/upgrade_guide.html`">升级指南</a>
         </div>
       </div>

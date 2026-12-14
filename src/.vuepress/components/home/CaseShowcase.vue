@@ -1,7 +1,7 @@
 <template>
   <section class="wf-sec">
     <div class="wf-inner">
-      <div class="wf-sh"><span class="no">03 /</span><h2>谁在生产环境用它</h2></div>
+      <div class="wf-sh"><span class="no">03 / COMMUNITY</span><h2>在实际项目中使用 Warm-Flow</h2><p>参考社区集成案例，把流程能力接入自己的业务。</p></div>
       <div class="wf-case-grid">
         <a v-for="c in shown" :key="c.title" class="wf-case" :href="c.href" target="_blank" rel="noreferrer">
           <span class="thumb"><img :src="c.src" :alt="c.title" loading="lazy" /></span>
@@ -13,7 +13,7 @@
         </a>
       </div>
       <p class="wf-oneline">
-        已有 <b>30</b> 家企业与个人公开使用 Warm-Flow，另有 <b>66</b> 个 Dromara 成员项目同源共建
+        基于上游 dromara/warm-flow 二次开发，由 Warm-Flow 社区共同维护。
         <a :href="`${base}master/introduction/projectexample.html`">查看集成案例 →</a>
       </p>
     </div>
