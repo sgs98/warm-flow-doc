@@ -23,29 +23,32 @@
 
 ## 2. 单体项目
 ### 2.1 后端认证与静态资源放行
-> 只放行设计器静态资源 `/warm-flow-ui/**`。`/warm-flow/**` 数据接口必须经过登录认证，并由 `DesignerAuthHandler` 做分级裁决；不要再整体匿名放行。
+> 只放行设计器静态资源 `/warm-flow-ui/**`。`/warm-flow/**` 数据接口必须经过登录认证，`DesignerAuthHandler.isAuthorized()` 只做登录级裁决；写操作与任务权限由宿主继续把关，不要整体匿名放行。
 
 ::: code-tabs#shell
 
 @tab:active spring-security
 
+将下面的路径规则合并到宿主现有安全配置，保留原来的登录方式与 CSRF / 等效保护。Spring Boot 3 / 4 使用 `requestMatchers`，不再使用旧 `antMatchers`：
+
 ```java
+import org.springframework.context.annotation.Bean;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.web.SecurityFilterChain;
+
 @Bean
-protected SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception
-{
-    return httpSecurity
-            .......
-            // 注解标记允许匿名访问的url
-            .authorizeHttpRequests((requests) -> {
-                // 设计器静态资源可匿名访问；数据接口仍需登录
-                requests.antMatchers("/warm-flow-ui/**").permitAll()
-                        // 除静态资源外的所有请求全部需要鉴权认证
-                        .anyRequest().authenticated();
-            })
-            ......
-            .build();
+public SecurityFilterChain filterChain(HttpSecurity httpSecurity) throws Exception {
+    httpSecurity.authorizeHttpRequests(requests -> requests
+        .requestMatchers("/warm-flow-ui/**").permitAll()
+        .requestMatchers(HttpMethod.POST, "/warm-flow/save-json", "/warm-flow/form-content").hasRole("FLOW_ADMIN")
+        .requestMatchers("/warm-flow/**").authenticated()
+        .anyRequest().authenticated());
+    return httpSecurity.build();
 }
 ```
+
+`FLOW_ADMIN` 为示例角色，替换成宿主的流程管理权限；直接办理接口还须校验当前用户与任务权限。路径匹配不是 `DesignerAuthHandler` 的替代，仍需注册第 4 节的认证 Bean。
 
 @tab sa-token
 
@@ -97,7 +100,7 @@ public class ShiroConfig {
 - disabled：是否可编辑 , true:不可标记 false:可标记 (本身warm-flow工作流内部会通过发布状态自行判断是否可以编辑，但是如果是需要查看的场景可以单独可控制)
 - theme： 主题，默认是theme-light， 可选值：theme-light：浅色, theme-dark：深色
 - darkColors：深色主题颜色，比如想要使用#111827作为背景颜色，可以传入darkColors=111827
-- 身份与鉴权：设计器与业务页面同源加载，登录 Cookie 自动携带；数据接口由 `DesignerAuthHandler` 裁决，不再在 URL 上传 token
+- 身份与鉴权：同源登录 Cookie 自动携带；无可用 Cookie 时可用[内存凭证桥接](#_4-1-iframe-内存凭证桥接)传入请求头。数据接口由 `DesignerAuthHandler.isAuthorized()` 做登录级裁决，不在 URL 上传 token
 :::
 
 ::: code-tabs#shell
@@ -107,7 +110,7 @@ public class ShiroConfig {
 ```vue
 <template>
   <div :style="'height:' + height">
-    <iframe id="warmChart" :src="url" style="width: 100%; height: 100%"/>
+    <iframe ref="designerFrame" :src="url" title="Warm-Flow 设计器" style="width: 100%; height: 100%"/>
   </div>
 </template>
 <script>
@@ -135,12 +138,10 @@ public class ShiroConfig {
     },
     methods: {
       handleMessage(event) {
-        console.log(event.data.method, event);
-        switch (event.data.method) {
-          case "close":
-            this.close();
-            break;
-        }
+        const frame = this.$refs.designerFrame;
+        const origin = new URL(this.url, window.location.href).origin;
+        if (!frame || event.source !== frame.contentWindow || event.origin !== origin) return;
+        if (event.data && event.data.method === "close") this.close();
       },
       close() {
         // 路由参数传递时间戳 来触发页面刷新
@@ -157,38 +158,42 @@ public class ShiroConfig {
 
 ```vue
 <template>
-  <div class="container" ref="container">
-    <iframe ref="iframe" :src="iframeUrl" frameborder="0" width="100%" height="100%"></iframe>
+  <div class="container">
+    <iframe ref="designerFrame" :src="iframeUrl" title="Warm-Flow 设计器"
+            style="width: 100%; height: 100%; border: 0"></iframe>
   </div>
 </template>
 
-<script setup name="WarmFlow">
-const { proxy } = getCurrentInstance();
-import { onMounted } from 'vue';
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 
-const iframeUrl = ref(import.meta.env.VITE_APP_BASE_API + `/warm-flow-ui/index.html?id=${definitionId}&onlyDesignShow=${onlyDesignShow}&disabled=${disabled}`);
-
-const iframeLoaded = () => {
-  // iframe监听组件内设计器保存事件
-  window.onmessage = (event) => {
-    switch (event.data.method) {
-      case "close":
-        close();
-        break;
-    }
+const props = defineProps({
+  definitionId: { type: [String, Number], default: null },
+  onlyDesignShow: { type: Boolean, default: false },
+  disabled: { type: Boolean, default: false }
+});
+const emit = defineEmits(['close']);
+const designerFrame = ref(null);
+const iframeUrl = computed(() => {
+  const params = new URLSearchParams({
+    onlyDesignShow: String(props.onlyDesignShow),
+    disabled: String(props.disabled)
+  });
+  if (props.definitionId !== null && props.definitionId !== '') {
+    params.set('id', String(props.definitionId));
   }
-};
+  const base = (import.meta.env.VITE_APP_BASE_API || '').replace(/\/$/, '');
+  return `${base}/warm-flow-ui/index.html?${params}`;
+});
 
-/** 关闭按钮 */
-function close() {
-  // 路由参数传递时间戳 来触发页面刷新
-  const obj = { path: "/flow/definition", query: { t: Date.now(), pageNum: this.$route.query.pageNum } };
-  this.$tab.closeOpenPage(obj);
+function handleMessage(event) {
+  const origin = new URL(iframeUrl.value, window.location.href).origin;
+  if (event.origin !== origin || event.source !== designerFrame.value?.contentWindow) return;
+  if (event.data?.method === 'close') emit('close');
 }
 
-onMounted(() => {
-  iframeLoaded();
-});
+onMounted(() => window.addEventListener('message', handleMessage));
+onBeforeUnmount(() => window.removeEventListener('message', handleMessage));
 </script>
 
 <style scoped>
@@ -199,6 +204,8 @@ onMounted(() => {
 </style>
 
 ```
+
+父页面通过 `definitionId` 等 props 传入页面参数，在 `close` 事件中处理自己的页签关闭 / 列表刷新；组件不依赖 RuoYi 的 `$tab` 或未定义的路由变量。若宿主用请求头认证，合并第 4.1 节的凭证桥接监听，不要用 `window.onmessage` 覆盖其它消息处理。
 
 @tab 前后端不分离
 
@@ -251,10 +258,10 @@ security:
       - /*/v2/api-docs
       - /*/v3/api-docs
       - /csrf
-	  - /warm-flow-ui/**
+      - /warm-flow-ui/**
 ```
 
-> 网关认证后可通过内部请求头或 Cookie 传递当前用户；`DesignerAuthHandler` 从该身份判断 `isAuthorized` / `canWrite` / `canHandleTask`。不要直接把 `/warm-flow/**` 暴露为匿名路径。
+> 网关认证后可通过受信任的内部请求头或 Cookie 传递当前用户；`DesignerAuthHandler.isAuthorized()` 从该身份判断是否已认证。读 / 写 / 办理的细粒度权限由网关、拦截器或业务接口校验，不要把 `/warm-flow/**` 暴露为匿名路径。
 
 <br/>
 
@@ -343,46 +350,99 @@ spring:
 
 ## 4. 设计器接口鉴权（DesignerAuthHandler）
 
-本版本起，`/warm-flow/**` 数据接口**默认拒绝**：宿主必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Spring Bean，否则所有设计器数据接口返回 401。`/warm-flow-ui/**` 静态资源仍可匿名访问。
+自 v2.1.2 起，`/warm-flow/**` 数据接口**默认拒绝**：宿主必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Spring Bean，否则所有设计器数据接口返回 401。`/warm-flow-ui/**` 静态资源仍可匿名访问。
+
+SPI 只有 `boolean isAuthorized()` 一个方法，读、写、办理统一检查是否已登录。**登录认证不等于操作授权**：保存 / 表单写入 / 发布须限制流程管理员，直接办理还须校验当前用户的任务权限。
+
+以已经接入 Sa-Token 的宿主为例；使用其它认证框架时替换方法内的登录检查，不需要给 SDK 增加认证依赖：
 
 ```java
+import cn.dev33.satoken.stp.StpUtil;
+import org.dromara.warm.flow.ui.service.DesignerAuthHandler;
+import org.springframework.stereotype.Component;
+
 @Component
 public class DesignerAuthHandlerImpl implements DesignerAuthHandler {
 
     @Override
     public boolean isAuthorized() {
-        // 从会话 / Cookie / 网关注入头识别当前用户
-        return currentUser() != null;
-    }
-
-    @Override
-    public boolean canWrite() {
-        // 保存流程定义、写入表单配置
-        return currentUser() != null && currentUser().isFlowAdmin();
-    }
-
-    @Override
-    public boolean canHandleTask() {
-        // 设计器直接办理任务：结合任务办理权限判断
-        return isAuthorized();
+        return StpUtil.isLogin();
     }
 }
 ```
 
-| 方法 | 裁决范围 |
+| 校验层 | 裁决范围 |
 | --- | --- |
-| `isAuthorized()` | 所有设计器数据接口的登录态 |
-| `canWrite()` | `/warm-flow/save-json`、`/warm-flow/form-content` 等写操作；默认同 `isAuthorized()` |
-| `canHandleTask()` | `/warm-flow/execute/handle` 直接办理任务；默认同 `canWrite()` |
+| `DesignerAuthHandler.isAuthorized()` | 所有设计器数据接口的登录态；未配置、返回 `false` 或检查异常时拒绝 |
+| 宿主网关 / 过滤器 / 拦截器 / 方法级权限 | `/warm-flow/save-json`、`/warm-flow/form-content` 等写操作与业务扩展接口的操作权限 |
+| 宿主业务接口与引擎任务权限 | `/warm-flow/execute/handle` 的当前用户、任务与办理权限 |
 
 注意：
 
 - 身份只来自服务端会话 / 签名 Cookie / 网关注入头，**不要信任可伪造的 `X-User-Name` 请求头**。
-- 设计器通过同源 iframe 加载，登录 Cookie 自动携带，前端无需在 URL 或 localStorage 保存 token。
+- 设计器通过同源 iframe 加载时，登录 Cookie 自动携带，无需凭证桥接；Cookie 不可用而宿主使用请求头认证时，按下节接入。
 - 旧版的 `warm-flow.token-name` 配置、URL `Authorization` token 透传和 `/warm-flow-ui/config` 接口已移除；配置项仍残留不会恢复该机制。
+- 旧预览实现中的 `canWrite()` / `canHandleTask()` 已不再属于 SPI；移除这两个方法的 `@Override`，将相应授权迁移到宿主权限层。
 - 前后端分域部署时，Cookie 的 Domain / Path 需覆盖流程服务，或由网关认证后注入内部请求头，再由 `DesignerAuthHandler` 读取裁决。
 - `/warm-flow/execute/handle` 还需要在业务层校验「当前登录人 == 任务办理人」，不能只依赖登录状态。
+- `disabled=true` 仅控制页面只读，不是服务端权限边界；Cookie 认证的写接口仍须配置 CSRF 或等效保护。
 - 完整接口敏感级别和上线检查清单见 [设计器接口安全接入](https://github.com/sgs98/warm-flow/blob/main/warm-flow-plugin/warm-flow-plugin-ui/warm-flow-plugin-ui-sb-web/README.md)。
+
+### 4.1 iframe 内存凭证桥接
+
+同源 Cookie 不能满足集成场景时，父页面可把宿主所需的认证请求头传给设计器 / 流程图 iframe，头名与取值由宿主决定：
+
+| 方向 | 消息 | 含义 |
+| --- | --- | --- |
+| iframe → 父页面 | `{ method: 'auth-request' }` | 设计器 / 流程图挂载后主动请求凭证 |
+| 父页面 → iframe | `{ method: 'auth', headers: { Authorization: 'Bearer …', clientid: '…' } }` | 整体替换内存请求头，由 axios 合并到数据请求 |
+| 父页面 → iframe | `{ method: 'auth', headers: {} }` | 清除内存凭证，可用于退出登录 |
+
+`headers` 的每个值必须是字符串，例如 `{ Authorization: 'Bearer …' }`；缺失 / 空 `headers` 清除内存凭证，非字符串值会被过滤，不会自动转成请求头。
+
+下面是 Vue 3 包装组件示例，`headers` 由父页面的认证模块提供；不要把真实 token 写死在代码中：
+
+```vue
+<template>
+  <iframe ref="designerFrame" :src="designerUrl" @load="sendAuth"
+          title="Warm-Flow 设计器" style="width: 100%; height: 100%; border: 0" />
+</template>
+
+<script setup>
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
+
+const props = defineProps({
+  headers: { type: Object, default: () => ({}) }
+});
+const designerFrame = ref(null);
+const designerUrl = '/warm-flow-ui/index.html?disabled=false';
+const designerOrigin = new URL(designerUrl, window.location.href).origin;
+
+function sendAuth() {
+  designerFrame.value?.contentWindow?.postMessage(
+    { method: 'auth', headers: { ...props.headers } }, designerOrigin
+  );
+}
+
+function receiveMessage(event) {
+  if (event.origin !== designerOrigin || event.source !== designerFrame.value?.contentWindow) return;
+  if (event.data?.method === 'auth-request') sendAuth();
+}
+
+onMounted(() => window.addEventListener('message', receiveMessage));
+onBeforeUnmount(() => window.removeEventListener('message', receiveMessage));
+watch(() => props.headers, sendAuth, { deep: true });
+</script>
+```
+
+- `auth` 请求头只存内存，不写 URL、localStorage 或 sessionStorage；刷新 iframe 后需要重新传入。
+- `headers: {}` 只清除 iframe 的内存请求头，不注销宿主 Cookie / 服务端会话；实际退出登录仍由宿主认证模块执行。
+- 内嵌页面尚未收到凭证时，首个数据请求最多等待 1 秒；超时后按现有 Cookie / 请求头继续请求，**不代表通过认证**，服务端仍会返回 401。
+- 凭证刷新时由父页面再次发送 `auth`，整体替换旧头；401 不会自动刷新 token 或重试原请求，需要宿主更新凭证并重新请求 / 重载 iframe。
+- 接收端仅检查消息来自 `window.parent`，没有额外的 origin 白名单。宿主必须固定可信 iframe 地址，发送凭证时使用精确 `targetOrigin`，并同时核对回执的 `event.origin` 与 `event.source`；不要向 `*` 发送凭证。
+- 不要从浏览器直接发送被后端无条件信任的「内部身份头」；令牌必须由宿主认证框架验证，网关内部头只能由受信任的网关生成。
+- 跨域的页面加载 / API 代理与 CORS 仍由宿主配置，桥接只解决请求头传递，不绕过认证、授权或跨域限制。
+- 优先让 iframe 与其 API 通过同源代理访问。跨站 Cookie 还受 `SameSite` / `Secure` 与浏览器第三方 Cookie 策略约束；Cookie 的 Domain / Path 配正确也不代表浏览器一定会发送。
 
 ## 5. 设计器办理人选择框接入
 > 给任务节点设置哪些权限的人可以办理，实现接口提供给设计器

@@ -130,6 +130,10 @@ public class VoteSignService {
 
 ## 6、顺序会签
 
+::: tip 版本范围
+本节的显式 `cooperateType=sequence`、`seq_no` 顺序位及下一节组签自 v2.1.2 起提供；旧 `nodeRatio` 的 `@@sequence` 后缀仍兼容，升级检查见[升级指南](../other/upgrade_guide.md#v2-1-2)。直接升级到 v2.1.3 也须完成相同字段迁移。
+:::
+
 顺序会签用于「按固定顺序逐个审批」的场景。节点配置：
 
 ```json
@@ -147,7 +151,7 @@ public class VoteSignService {
 - 末位办理完成后节点才通过；票签规则提前达标时，清退尚未轮到的办理人并继续流转。
 - 未被轮到的办理人也可以提前转办 / 委托自己，顺序位置保持不变；但接手人在轮到前仍不可见、不可办。
 - 转办 / 委托 / 加签目标已在审批、转办或委托队列中时会被拒绝，避免同一办理人占用多个顺序位。
-- 旧库需要 `flow_user.seq_no` 与 `flow_node.cooperate_type` 列；MySQL 执行 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)，其它数据库按脚本内方言转换。存量数据不回填，旧任务按并行处理。
+- 旧库需要 `flow_user.seq_no` 与 `flow_node.cooperate_type` 列；实体 / 常规查询已读取新字段，升级时必须补齐，不是只在开启顺序会签时才执行。MySQL 使用 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)，其它数据库使用该脚本内的对应方言；已有两列的库不要重复执行。存量数据不回填，旧任务按并行处理。
 
 ## 7、组签
 

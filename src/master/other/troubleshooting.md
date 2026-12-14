@@ -246,26 +246,28 @@ TaskService待办任务
 - **判定口径**：同一条等待记录的失败次数超过 `max_retry_count`（`timer-max-retry-count`，默认 3）即转 `DEAD`，也就是第 4 次失败；`RUNNING` 的租约过期（进程宕机 / 线程卡死）同样计一次失败。退避 10s / 30s / 60s，通常 100 秒左右走完。
 - **实例级等待**（`TIMER_CATCH` / 边界 / 消息 / 错误）：调 `WorkflowService#reviveEvent(new ReviveEventCommand().setEventWaitId(id))` 或 `EventWaitService#revive(id)`。复活前会校验实例仍存在且激活、未越过该事件节点，边界事件还要求附着待办仍在。
 - **定时启动 `TIMER_START`**：不支持复活——定义可能已被取代或失效，请重新发布，或「挂起 → 激活」定义，引擎会按当前定义重建记录。
-- **注意重试计数是累计的**：重复型事件成功一次不会清零 `retry_count`，长期运行的任务也可能因历史失败累积而 `DEAD`；复活会把计数归零。
+- **成功会清零重试计数**：重复型事件成功重排期会清零 `retry_count`，不会把历史零散失败累计成 `DEAD`；失败 / 租约过期递增，复活同样归零。
 - **`DEAD` / `CANCELLED` 不会自动清理**：只有一次性事件成功后才会删除记录，这两类终态需要宿主按保留期清理。
 
 ## 15、 设计器接口 401 / token 不生效
 
-- **本版本起 `/warm-flow/**` 数据接口默认拒绝**：必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Spring Bean；未实现时设计器读取、保存、办理都返回 401。`/warm-flow-ui/**` 静态资源不受影响。
+- **v2.1.2 起设计器数据接口默认拒绝**：必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler.isAuthorized()` 并注册为 Spring Bean；未实现、未登录或检查异常时设计器读取、保存、办理都返回 401。`/warm-flow-ui/**` 静态资源不受影响。
 - **token 透传已移除**：`warm-flow.token-name`、URL `Authorization` 参数、localStorage token 和 `/warm-flow-ui/config` 都已删除；继续传 URL token 不会恢复旧机制。
 - **身份来源**：同源 HttpOnly Cookie，或网关认证后注入的内部请求头；由 `DesignerAuthHandler` 读取。不要信任可伪造的 `X-User-Name`。
-- **分级检查**：能打开设计器但仍不能保存 / 办理时，分别检查 `canWrite()`（定义与表单写入）和 `canHandleTask()`（`/warm-flow/execute/handle`）。
+- **权限检查**：SPI 只做登录级裁决，旧 `canWrite()` / `canHandleTask()` 已移除；仍不能保存 / 办理时检查宿主网关 / 拦截器 / 方法级权限与任务权限，不要改成统一匿名放行。
 - **iframe 跨域**：前后端分域时 Cookie 的 Domain / Path 要覆盖流程服务，或改由网关注入身份头。
+- **请求头认证**：无可用 Cookie 时可按[内存凭证桥接](../primary/designerIntroduced.md#_4-1-iframe-内存凭证桥接)响应 `auth-request`，发送 `auth` 请求头；凭证只存内存，刷新 iframe 后需重发，401 不会自动刷新 / 重试。
 
 ## 16、 驳回后直返未生效或报错
 
 - **配置位置**：规则写在**驳回发起节点**的 `nodeConfig.reject.afterApproval`，不是退回目标节点。`REPLAY` 或缺失为重走，`RETURN_TO_REJECTOR` 开启直返，其它非空值会报错。
 - **旧业务字段**：含 `reject.afterApproval` 的历史业务对象会被识别为规则；升级前先迁移同名业务键。`schemaVersion` 不参与识别，不能用它隔离。
 - **实际驳回目标**：直返按实际退回目标计算返回区间；`anyNodeSkip` / REJECT 线配置不对时会走不到预期区间。
-- **并行区间**：返回区间跨并行 / 包容网关，或仍有其它节点并行待办时，引擎主动按整体退回重走，不记录直返关联。
-- **不支持区间**：串行网关、服务任务、事件、附着边界事件和嵌套直返会明确拒绝；失败时不会留下部分待办 / 历史 / 用户 / 等待。
-- **事务**：直返要求匹配数据源的 `PlatformTransactionManager`，外层事务使用 `READ_COMMITTED`；无事务管理器或隔离级别不兼容会在写前拒绝。
+- **分支位置**：D 仍在未完整汇聚的并行 / 包容分支内，或仍有其它节点并行待办时重走、不记录关联；D 已在完整汇聚后则允许跨已完成网关直返。不要仅凭「A 到 D 经过网关」判断必须重走。
+- **不支持区间**：服务任务、事件、附着边界事件、活动事件等待和嵌套直返会明确拒绝；排他网关允许唯一一条分支到达 D，并行 / 包容返回分支必须完整汇聚。
+- **事务**：实际直返需要匹配数据源的 `PlatformTransactionManager`、同实例行锁和锁内当前读取；保留宿主隔离级别，不要求 `READ_COMMITTED`，也不因 `REPEATABLE_READ` 改为重走。缺少实际事务时明确失败，不静默改路由。
 - **关联变量**：运行关联在 `flow_instance.variable._wf_reject_return`，不是 `def_json`；业务方不要修改，流程结束 / 终止 / 重启后会清理。
+- **旧实例 / 旧资源**：旧退回未建立合法关联时，升级不会自动补造。若仍看到旧隔离报错或分支内仍可选直返，核对宿主 jar，重建 / 同步设计器、重启宿主并重新打开页面。
 
 ## 17、 组签节点没人可办或越序不可办
 
@@ -275,5 +277,12 @@ TaskService待办任务
 - **转办**：按组槽位整体替换，目标保留原 `seq_no`；目标已在审批 / 转办 / 委托队列时会被拒绝。
 - **禁用动作**：组签不支持加签、减签、委托、任意跳转和自动审批；按钮隐藏不代表服务端放行，直调仍会拒绝。
 - **旧引擎**：旧版本不识别 `group`，会把组签当成无办理人的或签节点；组签定义只能发布到当前版本。
+
+## 18、 SpEL 调用业务 Bean 被拒绝
+
+- **版本与授权**：v2.1.2 起默认拒绝未登记的 Bean / 方法；给业务方法添加 `@FlowExpressionBean`，或使用精确 Bean 名的 `warm-flow.spel-allowed-bean-methods` 配置。
+- **服务任务委托**：`#{@beanName}` 需要实现 `ServiceTaskHandler`，并以类级 `@FlowExpressionBean(delegate = true)` 或空方法列表授权；委托授权不开放普通 Bean 方法。
+- **数据与沙箱**：纯数据变量可以参与只读表达式，实体 / 上下文不能被直接调用；构造器、类型引用、反射和写表达式仍拒绝，不因添加注解而放开。
+- **不要绕过边界**：不授权 Redis、Mapper、容器等基础设施 Bean，不关闭沙箱来兼容旧表达式。完整用法见[SpEL 安全接入](../advanced/variableStategy.md#_8、spel-安全接入)。
 
 </div>

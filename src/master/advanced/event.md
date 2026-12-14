@@ -808,9 +808,13 @@ public class DemoTimerInspectHandler implements EventTaskHandler {
 
 ## 11、等待记录生命周期
 
+::: tip 事件推进与实例写入并发
+内置 MyBatis / MyBatis-Plus 的 SB3 / SB4 事件处理器把「流程推进 + 等待记录完成」放在同一个事务和同实例锁内，锁后读取当前状态，与人工办理 / 挂起操作串行化，避免旧事件快照覆盖最新实例状态。事务保持宿主隔离级别，不要求 `READ_COMMITTED`。CAS 抢占仍在推进事务之外；自定义 `EventTaskHandler` 须自行保持同样的锁、当前读取与回滚边界。
+:::
+
 - **一次性事件**（`AFTER` 的定时捕获、消息捕获、错误捕获、启动事件等）：成功后删除等待记录。
-- **重复事件**（`FIXED` / `POINT_IN_TIME`）：成功后计算下一次 `next_trigger_at` 继续等待。
-- **执行失败**：进入 `RETRY` 并按 `timer-max-retry-count` 重试，超过后转 `DEAD`（保留 `last_error`、`retry_count`）。判定口径、时间线与救活方式见 [11.2](#_11-2、dead-已死-是怎么来的-怎么救)。
+- **重复事件**（`FIXED` / `POINT_IN_TIME`）：成功后计算下一次 `next_trigger_at` 继续等待，并清零 `retry_count`。
+- **执行失败**：进入 `RETRY` 并按 `timer-max-retry-count` 重试，超过后转 `DEAD`（保留 `last_error`、`retry_count`）。判定口径、时间线与救活方式见 [11.2](#_11-2、dead-已死-是怎么来的、怎么救)。
 - **取消**：边界等待随附着任务完成 / 撤回 / 终止 / 作废 / 级联删除一并取消，状态置 `CANCELLED`（按保留期由清理任务删除）；
   实例到达结束节点（普通结束、终止结束、消息结束）时同样会取消本实例的全部等待记录，避免流程完成后仍有僵尸等待被外部事件唤醒。
 - 消息触发**不经过定时扫描**（`next_trigger_at` 为 NULL），因此不参与重试调度。
@@ -877,8 +881,8 @@ SELECT status, COUNT(*) FROM flow_event_wait GROUP BY status;
 | 抢占后发现暂不可执行（如实例被挂起） | 释放抢占回原状态，不消耗重试次数 |
 | `TIMER_START` 的确定性 `businessId` 已存在实例 | 视为幂等成功，记录照常重排期 / 删除 |
 
-::: warning 重复型事件的失败次数是累计的
-成功重排期**不清零** `retry_count`，所以 `FIXED` / `POINT_IN_TIME` 是「这条记录累计失败 4 次」就 `DEAD`，而不是「连续失败 4 次」。每天都跑的任务，历史上零零散散失败够 4 次也会死；用下文的复活接口可把计数重置归零。
+::: tip 重复型事件成功后重置失败计数
+`FIXED` / `POINT_IN_TIME` 成功重排期时会把 `retry_count` 清零；之后的执行失败或租约过期重新累计，当前重试计数超过上限才转 `DEAD`。不会因为历史上零零散散成功间隔中的失败而变成已死；复活接口同样会把计数归零。
 :::
 
 已经死了怎么救：

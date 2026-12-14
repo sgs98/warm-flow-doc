@@ -37,7 +37,7 @@
 ```java
 @Component
 public class FinishListener implements Listener {
-    private static final Logger log = LoggerFactory.getLogger(StartListener.class);
+    private static final Logger log = LoggerFactory.getLogger(FinishListener.class);
 
     @Override
     public void notify(ListenerVariable variable) {
@@ -58,3 +58,14 @@ public class FinishListener implements Listener {
 ```java
 Map<String, Object> variableMap = instance.getVariableMap();
 ```
+
+## 节点默认变量
+
+每个节点都可以在 `nodeConfig.variables` 配置默认值，到达时只补充**不存在的键**，不覆盖已有值；已有键即使为 `null` 也不会被默认值替换。详细配置见[节点默认流程变量](../advanced/event.md#节点默认流程变量-variables)。
+
+## 引擎保留变量（v2.1.2 起）
+
+- `_wf_` 前缀属于引擎保留命名空间，例如直返关联 `_wf_reject_return`，业务变量不要使用此前缀。
+- 常规发起 / 办理 / 变量合并入参会过滤保留键；`InsService.removeVariables` 不会删除它们，服务任务的 `ServiceTaskContext.setVariable` 对保留键明确报错。
+- 直返关联由引擎建立与消费，不要直接改实例字段、通过 Mapper / SQL 覆盖它，也不要把实例运行快照作为设计定义导入。
+- 用于 SpEL 的变量优先使用标量、Map / List / 数组等纯数据。可以通过 Java 监听器处理业务对象，但不能在表达式中直接调用任意实体或上下文对象的方法，见[SpEL 安全接入](../advanced/variableStategy.md#_8、spel-安全接入)。

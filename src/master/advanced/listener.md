@@ -308,6 +308,8 @@ public class CustomGlobalListener implements GlobalListener {
 #{@assignmentExpListener.notify(#listenerVariable)}
 ```
 
+自 v2.1.2 起，需要给 `assignmentExpListener` 的 `notify` 方法加 `@FlowExpressionBean`，或按精确 Bean 名配置 `warm-flow.spel-allowed-bean-methods.assignmentExpListener: [notify]`。`#listenerVariable` 可以原样作为已授权方法的参数，但表达式不能直接调用它的 getter 或对象属性链。类路径方式调用 `Listener` 不属于 SpEL 授权入口，详见[SpEL 安全接入](./variableStategy.md#_8、spel-安全接入)。
+
 匹配规则：默认先判断是否是监听器表达式，再尝试加载类路径。表达式扩展见 [监听器表达式扩展](../enhance/listener_two_open.md)。
 
 ### 4.3、监听器下拉框

@@ -18,6 +18,8 @@
             - warm-flow-plugin-vue3-ui:              设计器前端编译后jar包引入模块
     - warm-flow-ui:                              设计器前端模块, 基于logic-flow开发
 
+设计器源码在仓库根目录的 **`warm-flow-ui/`**（Vue 3 + Vite + LogicFlow），不属于 Maven 反应堆。`warm-flow-plugin-vue3-ui` 保存的是编译后的静态资源，不应直接修改压缩 JS / CSS。
+
 <div><img src="/img/62e2f1b9_2218307.png" alt="1 下载设计器源码，改造" width="400"></div>
 <div><img src="/img/ae415296_2218307.png" alt="1 下载设计器源码，改造"></div>
 
@@ -25,6 +27,8 @@
 - 设计器需要配置业务系统的代理地址，否则无法访问业务系统
 - 独立启动该设计器
 - 业务系统配置设计器的地址
+
+在 `warm-flow-ui/` 执行 `yarn dev`；代理与 API 前缀沿用项目的 Vite / `.env.development` 配置。同源 Cookie 自动携带；宿主使用请求头认证时，按[内存凭证桥接](../primary/designerIntroduced.md#_4-1-iframe-内存凭证桥接)接入，不在 URL 传 token。
 
 <div><img src="/img/82d1314c_2218307.png" alt="2 源码调试"></div>
 <div><img src="/img/a17821eb_2218307.png" alt="2 源码调试"></div>
@@ -46,7 +50,7 @@
 ```
 
 ### 3.2 设计器不分离部署(部署方案一)
-- 打包项目，把打包后的文件`dist`复制到业务系统`src/main/META-INF/resources`,或者`src/main/resources`目录下都可以,改名为warm-flow-ui
+- 将 `dist` 内的文件复制到业务系统的 `src/main/resources/warm-flow-ui/`，或 `src/main/resources/META-INF/resources/warm-flow-ui/`；这两个目录对应内置 `/warm-flow-ui/**` 静态资源映射，不要误放到 `src/main/META-INF/resources`。
 - 独立服务
 
 <div><img src="/img/41e4ce38_2218307.png" alt="3.2 设计器不分离部署(部署方案一)" width="400"></div>
@@ -82,3 +86,24 @@ server {
        }
 }
 ```
+
+### 3.4 同步回内置插件
+
+继续使用内置设计器 jar 时，不排除 `warm-flow-plugin-vue3-ui` 依赖；修改源码后在 `warm-flow-ui/` 执行：
+
+```bash
+yarn build:prod
+yarn sync:plugin
+```
+
+再回到 `warm-flow/` 仓库根目录安装插件：
+
+```bash
+mvn -pl warm-flow-plugin/warm-flow-plugin-ui/warm-flow-plugin-vue3-ui -am -DskipTests install
+```
+
+- `sync:plugin` 会检查源码 / 构建配置是否比 `dist/index.html` 更新；过期时拒绝同步，必须先重新构建。
+- 同步会**整体替换**插件的 `src/main/resources/warm-flow-ui/` 目录，不是增量合并；执行前确认目录内没有需要保留的手工改动，并做好备份。
+- `mvn clean install` 不会编译 `warm-flow-ui`，不能代替上面的两个前端命令。
+- 核对插件入口 `index.html` 引用的 JS / CSS 与最新 `dist` 一致；业务宿主更新依赖后需要重启，并重新打开 iframe。未保存的流程修改先保存或导出备份。
+- 本地安装只更新本地 Maven 仓库，不会部署文档站或发布到 Maven 中央仓库。

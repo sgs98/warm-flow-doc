@@ -57,7 +57,7 @@ warm-flow:
 ```
 
 ::: tip 设计器接口鉴权
-`/warm-flow/**` 数据接口不再通过 `token-name` 透传业务 token。宿主必须实现 `DesignerAuthHandler` 并注册为 Bean，按 `isAuthorized` / `canWrite` / `canHandleTask` 分级裁决；未实现时数据接口统一返回 401，`/warm-flow-ui/**` 静态资源仍可匿名访问。详见[设计器接口鉴权](./designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler)。
+自 v2.1.2 起，`/warm-flow/**` 数据接口不再通过 `token-name` 透传业务 token。宿主必须实现 `DesignerAuthHandler.isAuthorized()` 并注册为 Bean，统一做登录级裁决；未实现时数据接口返回 401，`/warm-flow-ui/**` 静态资源仍可匿名访问。读 / 写 / 办理的细粒度权限由宿主网关、拦截器或业务接口负责，不再通过 `canWrite` / `canHandleTask` 裁决。无可用 Cookie 时可用内存 `postMessage` 桥接认证请求头，不恢复 URL / localStorage token 机制。详见[设计器接口鉴权](./designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler)。
 :::
 
 ::: tip 处理器「类路径」与「容器 Bean」的优先级（重要）

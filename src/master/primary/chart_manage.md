@@ -9,7 +9,8 @@
 **1、流程图页面入口是访问后端地址(前后端不分离)：`ip:port/warm-flow-ui/index.html?id=${insId}&type=FlowChart`**
 - insId：流程实例id
 - type：查看流程图类型，固定写法
-- 鉴权：流程图页面与业务页面同源加载，登录 Cookie 自动携带；`/warm-flow/**` 数据接口由 [DesignerAuthHandler](./designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler) 裁决，不再在 URL 上传 token
+- 鉴权：同源登录 Cookie 自动携带；`/warm-flow/**` 数据接口由 [DesignerAuthHandler.isAuthorized()](./designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler) 做登录级裁决，流程与任务的数据权限由宿主负责，不在 URL 上传 token
+- Cookie 不可用而宿主使用请求头认证时，流程图支持与设计器相同的 [iframe 内存凭证桥接](./designerIntroduced.md#_4-1-iframe-内存凭证桥接)；将示例 iframe 地址改为 `index.html?id=${insId}&type=FlowChart` 即可
 :::
 
 ::: code-tabs#shell

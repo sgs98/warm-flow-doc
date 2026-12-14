@@ -11,27 +11,101 @@
 - 未提到的版本号升级，就只需要改动jar包版本号，如v1.7.6 --> v1.7.7
 
 :::
-### v2.1.1
+### v2.1.3
+本版已于 2026-12-14 发布。本节说明相对 `2.1.2` 的增量及跨版本升级要求。
+
+- **从 2.1.2 升级**：同步更新 core、ORM、starter、模式插件与 UI 插件到 `2.1.3`，无需新增数据库迁移。主要修复设计器办理人回显、节点切换的异步覆盖、扩展页签校验及窄面板页签箭头布局。
+- **从 2.1.1 直接升级**：必须先完成下方 [v2.1.2](#v2-1-2) 的全部迁移，包括 `flow_user.seq_no`、`flow_node.cooperate_type`、设计器鉴权与 SpEL 授权；不能只替换 jar。更早版本还须按原版本章节完成之前的迁移。
+- **数据库脚本**：本版没有 `warm-flow_2.1.3.sql`。缺少上述两列的旧库仍使用 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)，已完成迁移的库不要重复执行。
+- **二开设计器**：同步前端修复，执行 `yarn build:prod` → `yarn sync:plugin`，再安装 UI 插件；只更新 Vue 源码或 Maven 版本号不会自动重建内置资源。
+- **验证重点**：经典 / 仿钉钉两种模式分别检查节点切换后的办理人回显、窄面板页签切换及滚动箭头、扩展属性校验失败定位；保留原有鉴权、组签 / 顺签、直返及事务回滚回归。
+
+### v2.1.2
+
+本版已于 2026-12-14 发布。以下是从 `2.1.1` 升级的完整要求；直接升级到 `2.1.3` 时同样适用，不因跳过版本而省略。
+
 ::: warning 本次存在破坏性变更，升级前请先阅读本节
-- **破坏性变更（设计器鉴权）**：`/warm-flow/**` 数据接口默认拒绝，宿主必须实现 `org.dromara.warm.flow.ui.service.DesignerAuthHandler` 并注册为 Bean（`isAuthorized` / `canWrite` / `canHandleTask` 三级裁决）；未实现时所有数据接口返回 401。`/warm-flow-ui/**` 静态资源仍可匿名访问。此前整体放行 `/warm-flow/**` 的宿主升级后必须补实现，否则设计器无法读取或保存。
-- **破坏性变更（token 透传移除）**：删除 `warm-flow.ui.token-name` / `warm-flow.token-name` 配置、前端 URL / localStorage token 透传、`WarmFlow.tokenName`、`WarmFlowVo.tokenNameList` 字段；同时删除 `WarmFlow.framework` / `FrameworkType` 与 `/warm-flow-ui/config` 接口。身份统一走同源 HttpOnly Cookie 或网关注入头，由 `DesignerAuthHandler` 读取；仍带 `Authorization` URL 参数不会恢复旧机制。
-- **数据库（组签 / 顺序会签）**：需要 `flow_user.seq_no` 与 `flow_node.cooperate_type` 两列。MySQL 执行 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)；Oracle / PostgreSQL / SQL Server 按脚本内对应方言转换。存量数据不回填：旧任务按并行处理，旧定义运行时兼容 `@@sequence` 后缀。
+- **设计器认证**：宿主必须注册 `DesignerAuthHandler` Bean，当前接口只有 `boolean isAuthorized()`。未配置、返回 `false` 或认证异常时，`/warm-flow/**` 数据接口拒绝；`/warm-flow-ui/**` 静态资源可匿名访问。保存 / 表单写入 / 发布与直接办理的细粒度权限由宿主网关、拦截器或业务接口继续把关，不能仅依赖登录检查。
+- **旧预览实现迁移**：`canWrite()` / `canHandleTask()` 已从 SPI 移除，旧实现的这两个 `@Override` 需删除；相应授权迁移到宿主权限层，不能直接丢掉原来的流程管理员 / 任务办理权限校验。
+- **历史透传移除**：删除 `warm-flow.ui.token-name` / `warm-flow.token-name`、URL / localStorage token 透传、`WarmFlow.tokenName` / `WarmFlowVo.tokenNameList`、`WarmFlow.framework` / `FrameworkType` 与 `/warm-flow-ui/config`。同源 Cookie 仍自动携带；无可用 Cookie 的请求头认证改接[内存凭证桥接](../primary/designerIntroduced.md#_4-1-iframe-内存凭证桥接)，不把凭证写回 URL。
+- **SpEL 授权**：原有任意 `@bean.method(...)`、服务任务委托 `#{@beanName}` 需用 `@FlowExpressionBean` 或 `warm-flow.spel-allowed-bean-methods` 显式授权；构造器、类型引用、反射、任意对象方法与写表达式仍拒绝。上线前审查业务入口及全部同名重载，见[表达式安全接入](../advanced/variableStategy.md#_8、spel-安全接入)。
+- **SpEL 集合快照**：`Collections.unmodifiable*` / `Collections.synchronized*` 包装视图不再作为纯数据放行，避免预检 / 求值调用底层自定义实现。宿主应在可信业务代码中准备纯数据快照；不要仅为恢复旧视图而放宽沙箱。
+- **数据库**：旧库必须补齐 `flow_user.seq_no` 与 `flow_node.cooperate_type` 两列。MySQL 使用 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)，Oracle / PostgreSQL / SQL Server 使用该脚本内的对应方言。实体与常规查询已读取新字段，**即使暂不使用组签 / 顺序会签也不能省略**；已有两列的库不要重复执行，首次建库使用对应全量脚本即可。存量数据保持 `NULL`，不回填；旧任务按并行处理，旧定义仍兼容 `@@sequence` 后缀。
 - **新增能力（组签）**：节点 `cooperate_type='group'` + `node_config.groupSign`，组内任一成员通过即该组完成，全部组通过才流转；组签节点不支持加签、减签、委托、任意跳转和自动审批，旧引擎不识别 `group`，只能发布到当前版本。
 - **新增能力（顺序会签）**：节点 `cooperate_type='sequence'`，`flow_user.seq_no` 记录顺序位；只有当前位可见、可办，越序调用拒绝。
-- **新增能力（驳回后直返）**：驳回发起节点配置 `nodeConfig.reject.afterApproval=RETURN_TO_REJECTOR`。升级前检查历史业务数据中的同名 `reject` 对象属性——带 `afterApproval=RETURN_TO_REJECTOR` 的对象会被识别为直返规则，其它非空模式会在校验时报错；同名业务键需先迁移。参与外层业务事务时外层需声明 `READ_COMMITTED`；无事务管理器、隔离级别不兼容或无法确认时直返写操作会被拒绝，默认重走不受影响。
+- **驳回后直返**：配置在驳回发起节点 `nodeConfig.reject.afterApproval=RETURN_TO_REJECTOR`，不是退回目标节点。同名业务 `reject.afterApproval` 会被解释为规则，升级前先检查 / 迁移；`schemaVersion` 不隔离识别。D 在未完整汇聚的并行 / 包容分支内时重走；D 在完整汇聚后时允许跨已完成网关直返，排他网关要求唯一一条分支通往 D。
+- **事务兼容**：实际直返需要匹配数据源的事务管理器、同实例行锁与锁内当前读取，通过 `REQUIRED` 与业务整体提交 / 回滚；**保留宿主隔离级别，不检查或强制 `READ_COMMITTED`，不因 `REPEATABLE_READ` 改为重走**。缺少实际事务时直返明确失败，没有运行关联的启动和普通办理保持兼容。
 - **新增能力（终态实例重启）**：`WorkflowService#restart(RestartCommand)` 将 `finish` / `termination` / `invalid` 实例恢复到指定普通人工节点；原 `reset(ResetCommand)` 保留但已废弃。`TaskStatus` 新增 `restart`，对任务状态做穷举 `switch` 表达式的宿主需补分支。
+- **重启状态与权限**：实例默认恢复为 `waiting`，重启审计历史默认记 `restart`（`task_id=-1`），不要按实例 `flow_status='restart'` 查询重启成功。定义与实例须激活且无待办；重启接口的操作权限由宿主校验。
+- **重启事务接入**：配置匹配数据源的事务管理器后，四套 starter 的内置 `WorkflowService` 为 `restart` / 废弃 `reset` 包装同实例锁和 `REQUIRED` 事务；自定义替换或无事务管理器的接入须自行保证原子性，不能只依赖节点检查。
+- **事件并发**：MyBatis 与 MyBatis-Plus 的 SB3 / SB4 事件处理器在同一事务和实例锁内执行推进及完成回调，避免与挂起 / 人工办理并发时覆盖实例状态；自定义 `EventTaskHandler` 也须遵守该协议。保留宿主隔离级别，不要求 `READ_COMMITTED`。
 - **Demo 登录**：Demo 前端改为登录后 HttpOnly Cookie 会话，`X-User-Name` 与 body `user` 不再作为身份来源；仅演示工程行为，不影响引擎 SDK 接入方。
 :::
 
+#### 从 2.1.1 升级的实际操作
+
+| 顺序 | 要检查和执行的事项 | 什么时候必须做 |
+| --- | --- | --- |
+| 1 | 备份数据库、流程定义与当前依赖版本；若从 `2.1.0` 或更早版本升级，先按旧版本章节逐版完成迁移。 | 所有生产升级 |
+| 2 | 将 `flow_user.seq_no`、`flow_node.cooperate_type` 两列加入旧库。MySQL 执行 [`warm-flow_2.1.2.sql`](https://github.com/sgs98/warm-flow/blob/main/sql/mysql/v1-upgrade/warm-flow_2.1.2.sql)；其它数据库按脚本内对应方言执行。先检查列是否已存在，避免重复添加。 | 所有旧库，即使暂不启用组签 / 顺序会签 |
+| 3 | 同步 `core`、所用 ORM、SB3 / SB4 starter、模式插件、JSON 插件及 UI 插件为同一版本；自定义 ORM 要映射新增的 `seq_no`、`cooperate_type`，自定义 `WorkflowService` 要实现新增的 `restart`。 | 所有 SDK 集成；自定义适配按需 |
+| 4 | 实现并注册 `DesignerAuthHandler.isAuthorized()` Bean。删除 `canWrite()` / `canHandleTask()` 的旧 SPI 实现；把读写、发布、办理等细粒度权限迁到宿主权限层，同时清理 token-name、URL / localStorage token 和旧框架识别配置。 | 使用设计器接口 |
+| 5 | 搜索所有流程定义、服务任务和监听器 SpEL：给实际调用的业务 Bean / 方法加 `@FlowExpressionBean`，或配置 `warm-flow.spel-allowed-bean-methods`；包装集合视图改为可信代码生成的纯数据快照。 | 使用 SpEL、表达式办理人 / 条件或服务任务委托 |
+| 6 | 将终态恢复调用从 `reset(ResetCommand)` 迁到 `restart(RestartCommand)`；检查穷举 `TaskStatus` 的 `switch` 是否补上 `RESTART`。旧 `reset` 暂保留为废弃兼容入口。 | 使用终态实例恢复或自行穷举状态 |
+| 7 | 若使用请求头认证的 iframe 设计器，宿主按 `postMessage` 的 `auth-request` / `auth` 协议提供并整体替换认证请求头；不要再把凭证放在 URL 或 localStorage。 | iframe 不能依赖同源 Cookie |
+| 8 | 二开设计器先运行 `yarn build:prod`、`yarn sync:plugin`，再构建 / 安装 UI 插件；Maven 不会自动编译 Vue 源码。 | 修改或单独分发设计器源码 |
+| 9 | 在预发用新实例验证顺序会签、组签、驳回直返、重启、认证与 SpEL；确认旧定义的 `@@sequence` 仍按兼容规则运行。 | 上线前回归 |
+
+#### 代码与流程适配说明
+
+##### 设计器权限 SPI 接入
+
+`DesignerAuthHandler` 位于 `org.dromara.warm.flow.ui.service`，是设计器后端提供给宿主的登录态鉴权 SPI。它只有一个抽象方法 `boolean isAuthorized()`，宿主实现后注册为 Spring Bean：
+
+```java
+import org.dromara.warm.flow.ui.service.DesignerAuthHandler;
+import org.springframework.stereotype.Component;
+
+@Component
+public class DesignerAuthHandlerImpl implements DesignerAuthHandler {
+
+    @Override
+    public boolean isAuthorized() {
+        return /* 替换为宿主认证框架的当前请求登录态检查 */;
+    }
+}
+```
+
+该方法在每个 `/warm-flow/**` 数据接口请求中执行。返回 `true` 表示请求已有可信身份；返回 `false`、未注册实现或认证检查异常时拒绝请求。静态资源 `/warm-flow-ui/**` 不经过此 SPI。SDK 不规定身份来源，单体应用可检查服务端 Session / Cookie，会话分域或微服务可读取网关验证后注入的内部请求头；不要直接信任客户端可任意伪造的用户名请求头。
+
+这个 SPI 只回答“当前请求是否已登录”，不负责区分读、保存、发布或办理权限。升级前若旧实现含 `canWrite()` / `canHandleTask()`，需从 SPI 实现中移除，并把相应的流程管理员、设计器写入、发布权限放在宿主网关 / 拦截器 / 方法权限中；直接办理还要校验当前身份是否有权办理目标任务。Cookie 会话的写接口同时配置 CSRF 或等效防护。无法继续提供可靠登录态检查时，不要返回 `true` 放行。
+
+- **组签 / 顺序会签**：只有要新建这两种节点时才需调整流程定义；数据库两列仍是引擎统一映射字段，不能因暂时不用功能而省略。旧的 `@@sequence` 配置继续兼容。组签节点不支持加签、减签、委托、任意跳转和自动审批。
+- **驳回后直返**：不改数据库。规则写在被驳回节点（发起退回的节点）`nodeConfig.reject.afterApproval`，值为 `RETURN_TO_REJECTOR`。升级前检查同名业务 JSON 属性，避免被误识别为引擎规则。分支尚未完整汇聚时运行时按原路径重走；已经退回、但升级前没有建立关联的实例不会自动补出直返关系。
+- **事务和自定义接入**：内置四套 starter 已为直返与重启提供同实例锁及事务处理；直返不要求 `READ_COMMITTED`，但必须有匹配数据源的事务管理器并处于实际事务中。自定义 `WorkflowService` / ORM / 事件处理器需自行遵守原子性、同实例锁及锁内当前读约定。
+- **状态与历史**：本次新增 `TaskStatus.RESTART`；重启后实例状态默认为 `waiting`，`restart` 写在 `task_id=-1` 的审计历史，不要用实例状态 `restart` 判断重启成功。终止归档历史仍可能出现任务状态字典外的 `termination`。
+- **仅使用 Demo 的项目**：Demo 登录改用 HttpOnly Cookie；这是示例应用的认证方式，不要求 SDK 集成方照搬。若基于 Demo 二开，需移除把 `X-User-Name` 或请求体 `user` 当作身份凭证的逻辑。
+
+数据库迁移脚本只增加两列，不会自动改流程定义或搬迁业务数据。没有这些列时不要先启动新版本再等待查询报错；已有两列则跳过脚本。脚本注释附有各方言语句及回滚参考，回滚会删除列及其数据。
+
+驳回直返本身不新增表或字段。自定义 core / ORM 集成须自行遵守同实例锁与锁内当前读取协议，不能用外层旧快照覆盖实例保留变量。
+
+#### 回退前注意
+
+保留升级前的 jar、数据库备份与定义导出。旧引擎不识别 `group` 等新配置，不能将新定义 / 新任务直接交给旧版本继续办理；仅回退 jar 或删除新增列不保证兼容。迁移脚本的回滚语句会删除 `seq_no` / `cooperate_type` 数据，执行前须停写、备份，并在预发确认恢复路径。
+
+### v2.1.1
+
+设计器鉴权、组签 / 显式顺序会签、驳回直返和终态重启在 `2.1.2` 引入，请阅读 [v2.1.2 升级说明](#v2-1-2)；直接升级到 `2.1.3` 时也须完成这些迁移。
+
 - **新增能力（事件等待复活）**：`WorkflowService#reviveEvent(ReviveEventCommand)` / `EventWaitService#revive(Long id)` 只把 `DEAD` 置回 `WAITING`——重试计数归零、清空 `retry_at` / 租约，定时类事件按触发器从当前时间重排期，`last_error` 保留死亡原因；`CANCELLED` 与 `TIMER_START` 不支持复活（后者请重新发布或挂起后激活定义）。
 - **自定义 ORM 适配需要留意**：`FlowEventWaitDao#revive(id, version, now, nextTriggerAt)` 提供默认实现，未适配的实现在调用复活时抛「未适配事件等待复活」，其余定时 / 消息 / 错误事件功能不受影响；自实现 DAO 请按 `id + version + status = DEAD` 条件补齐。
-- **升级步骤**：`2.1.0` → `2.1.1` 不是只改 jar 版本号。必须补实现 `DesignerAuthHandler`、移除 token-name / URL token 配置；使用组签或顺序会签时执行 `warm-flow_2.1.2.sql` 增加 `flow_user.seq_no` 与 `flow_node.cooperate_type`。公共 API 还移除了 `WarmFlow.tokenName` / `framework`、`WarmFlowVo.tokenNameList` 与 `FrameworkType`，下游若引用需同步删除。
-- **驳回直返**：不新增表或字段；启用前迁移同名业务 `reject` 属性，并确认事务管理器与隔离级别满足要求（见上）。
 - **行为变更（任务状态维度收口）**：新建待办的 `flow_task.flow_status` 不再跟随实例状态。此前定时启动等「实例已进入 `waiting`、同时创建首个待办」的链路会把实例码 `waiting` 直接写进待办行，现只按任务维度推导，普通审批节点的待办固定 `pending`；审批留痕 `flow_his_task.flow_status` 同理，只记任务维度编码，不再回落实例状态。
 - **查询口径要改**：按 `flow_status = 'waiting'` 查待办或已办的宿主 SQL，改查 `pending`；实例进展一律读 `flow_instance.flow_status`。
 - **行为变更（撤回归档）**：被撤回归档的 `flow_his_task.flow_status` 由 2.1.0 的 `cancel` 改为按退回语义推导的 `back`；实例维度仍是 `cancel`。因此上文 [v2.1.0](#v2-1-0) 迁移表里「撤回归档可能写 `cancel`，是任务维度唯一会出现的实例码」这句从 2.1.1 起不再成立——任务维度目前的例外是**终止归档仍写实例终态码 `termination`**，宿主字典需为它保留标签。
 - **存量数据**：2.1.0 上已经落库的被污染数据（`flow_task.flow_status` 落成 `waiting` 等实例码）引擎不会自动修正，需要宿主自行按实例状态回填；新发起的流程不再产生。
-- **设计器**：节点扩展属性的长标签改为固定列宽折行显示（原先被面板裁掉左半截），单选 / 多选选项超长省略并悬浮显示全文；新增「驳回后续」配置与组签属性面板。二开设计器的话请自行同步。
+- **设计器**：节点扩展属性的长标签改为固定列宽折行显示（原先被面板裁掉左半截），单选 / 多选选项超长省略并悬浮显示全文；二开设计器请自行同步。
+- **重复型事件**：成功重排期会清零 `retry_count`，历史零散失败不会累计成 `DEAD`；租约过期仍计一次失败。
 
 ### v2.1.0
 ::: warning 本次存在破坏性变更，升级前请先阅读本节

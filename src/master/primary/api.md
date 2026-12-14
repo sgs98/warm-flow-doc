@@ -58,14 +58,21 @@
 - flowStatus: 流程实例状态，自定义流程状态 [按需传输]
 - taskStatus: 历史任务状态，自定义流程状态 [按需传输]
 
-### 重启终态实例（2.1.1 起）
+### 重启终态实例（v2.1.2 起）
 `WorkflowResult restart(RestartCommand command)`：把 `finish` / `termination` / `invalid` 实例恢复到指定普通人工节点。
 - instanceId: 流程实例id [必传]
 - targetNodeCode: 重启目标节点编码，必须是同一实例定义快照内的普通人工 `BETWEEN` 节点 [必传]
 - handlers: 重启后的审批人集合，按 `PermissionHandler` 归一化、去空、去重 [必传]
 - flowStatus: 重启后的实例状态，未设置时默认 `StatusMapper.instanceStatus(WAITING)` [按需传输]
+- taskStatus: 重启审计历史状态，未设置时按 `TaskStatus.RESTART` 映射，映射为空时回落内置 `restart` [按需传输]
 
-每次成功重启只新增一个 `pending` 当前任务、一组审批用户和一条重启审计历史（`task_id=-1`、`skipType=NONE`），旧历史不变。原 `reset(ResetCommand)` 保留但已废弃，请迁移到 `restart`；组签节点不作为重启目标。
+定义与实例必须都处于激活状态，实例不得有活动待办；`cancel` / `back` 不是可重启终态，返回目标还须在实例定义快照中存在。权限由宿主校验，不要把重启接口只做登录检查后向所有用户开放。
+
+每次成功重启创建一个 `pending` 当前任务及其审批用户，并写一条重启审计历史（`task_id=-1`、`skipType=NONE`、默认任务状态 `restart`），不改旧历史。**实例默认回到 `waiting`，不是 `restart`**；目标节点配置的默认变量、分派 / 创建监听器、抄送和边界等待仍按到达规则处理，因此启用这些能力时可能产生额外的抄送记录或等待。
+
+MyBatis / MyBatis-Plus 的 SB3 / SB4 starter 在配置匹配流程数据源的事务管理器后，通过内置 `WorkflowService` 为 `restart` / `reset` 提供同实例锁与 `REQUIRED` 事务，保留宿主隔离级别。使用 `FlowEngine.workflow()` 获取该门面；自定义 core / 替换服务或缺少事务管理器时，不能假定多次写入会自动整体回滚，须由宿主保证事务和锁内当前读取。
+
+原 `reset(ResetCommand)` 保留但已废弃，请迁移到 `restart`；组签节点不作为重启目标。该能力自 `2.1.2` 起提供，升级到 `2.1.3` 继续适用，接入与兼容检查见[升级指南](../other/upgrade_guide.md#v2-1-2)。
 
 ### 转办
 `WorkflowResult transfer(TransferCommand command)`：将当前待办转交给其他办理人。

@@ -22,6 +22,10 @@
 - 10、不包含: `notLike@@flag|4`
 - 11、自定义表达式
 
+::: warning v2.1.2 起的 SpEL 授权
+`spel@@#{@user.eval(#flag)}` 需要显式授权 `user` Bean 的 `eval` 方法：在业务方法上添加 `@FlowExpressionBean`，或配置 `warm-flow.spel-allowed-bean-methods`。纯数据比较不需要 Bean 授权，但仍受沙箱约束；完整说明见[SpEL 安全接入](../advanced/variableStategy.md#_8、spel-安全接入)。
+:::
+
 ## 2、匹配规则
 - 1、常规匹配规则：`xxx@@yyy|zzz`，`xxx`为表达式类型，其中`yyy`为变量名，最后的`zzz`为变量值。
 <div><img src="/img/de4b4e75_2218307.png" alt="2、匹配规则"></div>
@@ -39,6 +43,8 @@
 - 4、代码实现:
 
 ```java
+import org.dromara.warm.plugin.modes.sb.annotation.FlowExpressionBean;
+
 @Component("user")
 public class User {
 
@@ -47,6 +53,7 @@ public class User {
      * @param flag 待判断的字符串
      * @return boolean
      */
+    @FlowExpressionBean
     public boolean eval(String flag) {
         BigDecimal a = new BigDecimal(flag);
         BigDecimal b = new BigDecimal("4");

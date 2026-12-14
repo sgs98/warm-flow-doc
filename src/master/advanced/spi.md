@@ -223,7 +223,8 @@ ExpressionUtil.setExpression(new VoteSignStrategySpel());
 | 某个节点办理时发消息、改业务表 | `Listener`（节点监听器） |
 | 所有流程统一拦截（审计、办理人分配） | `GlobalListener` |
 | 接入登录用户 / 权限体系 | `PermissionHandler` |
-| 设计器数据接口认证、写操作与直接办理分级 | `DesignerAuthHandler` |
+| 设计器数据接口统一登录认证 | `DesignerAuthHandler#isAuthorized`；操作级权限仍由宿主网关 / 拦截器 / 业务接口负责 |
+| 授权 SpEL 调用业务 Bean 方法 / 服务任务委托 | `@FlowExpressionBean` 或 `warm-flow.spel-allowed-bean-methods`，见[表达式安全接入](./variableStategy.md#_8、spel-安全接入) |
 | 实体审计字段自动填充 | `DataFillHandler` |
 | 多租户隔离 | `TenantHandler` |
 | 对接宿主系统自己的状态编码 | `StatusMapper` |
