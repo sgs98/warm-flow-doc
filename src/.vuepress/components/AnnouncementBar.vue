@@ -1,8 +1,8 @@
 <template>
   <div v-if="visible" class="wf-announce">
-    <span class="pill">v2.1.1</span>
-    <strong>Warm-Flow 2.1.1 已发布</strong>
-    <span class="txt">任务与实例状态维度收口、设计器长标签折行；2.1.0 用户直接改版本号即可升级</span>
+    <span class="pill">v2.1.3</span>
+    <strong>Warm-Flow 2.1.3 已发布</strong>
+    <span class="txt">修复设计器办理人回显、节点切换异步覆盖与扩展页签问题；从 2.1.2 升级无需新增 SQL</span>
     <a :href="`${base}master/other/upgrade_guide.html`">升级指南 →</a>
     <a href="https://gitee.com/sgs98/warm-flow/stargazers" target="_blank" rel="noreferrer">★ Star</a>
     <button class="x" type="button" aria-label="关闭公告" @click="dismiss">✕</button>
@@ -13,7 +13,7 @@
 import { useRoute } from "vuepress/client";
 import { computed, onMounted, ref } from "vue";
 
-const VERSION = "2.1.1";
+const VERSION = "2.1.3";
 const KEY = "wf-announce-dismissed";
 const base = import.meta.env.BASE_URL;
 const route = useRoute();
