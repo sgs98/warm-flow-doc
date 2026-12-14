@@ -3,60 +3,34 @@
 ## yml配置文件
 
 ```yml
-# warm-flow工作流配置
 warm-flow:
-  # 是否开启工作流，默认true
-  enabled: true
-  # 是否显示banner图，默认是
-  banner: true
-  # 是否开启设计器ui，默认true
-  ui: true
-  # 填充器（可选），内部有默认实现；推荐注册为容器 Bean，配类路径会优先于 Bean，见下方说明
-  data-fill-handler-path: com.ruoyi.system.handle.CustomDataFillHandler
-  # 全局租户处理器（可选），有多租户需要可自定义（仅 MyBatis 扩展包读取，MyBatis-Plus 走自身 TenantLineHandler）
-  tenant-handler-path: com.ruoyi.system.handle.CustomTenantHandler
-  # 办理人权限处理器类路径（可选，推荐注册为容器 Bean）
-  permission-handler-path: com.warm.flow.handle.CustomPermissionHandler
-  # 全局监听器：实现 GlobalListener 并注册为容器 Bean，不再支持类路径配置
-  # 状态映射器类路径（可选，推荐注册为容器 Bean）：实例 / 任务 / 协作三维语义 → 宿主自己的编码，不配置则用内置编码，详见[自定义流程状态](../enhance/customstatus.md)
-  status-mapper-path: com.warm.flow.status.CustomStatusMapper
-  # 当所用 ORM 扩展包自身不提供逻辑删除时（如 MyBatis 扩展包），可通过此方式开启；MyBatis-Plus 走自身 @TableLogic，不读取该配置
-  logic-delete: true
-  # 逻辑删除字段值（开启后默认为1）
-  logic-delete-value: 1
-  # 逻辑未删除字段（开启后默认为0）
-  logic-not-delete-value: 0
-  ## 如果需要工作流共享业务系统权限，默认Authorization，如果有多个token，用逗号分隔
-  token-name: Authorization
-  # 是否显示流程图顶部文字，默认为true：显示
-  top-text-show: true
-  # 内部已实现自动获取，失效时使用此配置（在使用mybatis扩展包时, 由于各数据库sql语句存在差异, 通过此配置兼容，默认为mysql）
-  data-source-type: mysql
-  # 流程图状态对应的三原色（公共模型 / 经典模式 / 仿钉钉模式），不配置则用引擎默认配色，详见[流程图管理](./chart_manage.md)
-  chart-status-color: []
-  chart-status-color-classics: []
-  chart-status-color-mimic: []
-  # 事件能力总开关（定时 / 消息 / 错误事件），默认 false，需先建 flow_event_wait 表，详见[流程事件与内置定时器](../advanced/event.md)
-  timer-enabled: false
-  # 系统操作人：定时 / 消息触发、以及 ignore 系统调用未传操作人时的兜底身份（写入实例 createBy、历史 approver），默认 system
+  # 可选：关闭引擎启动 banner 或设计器 UI
+  # banner: false
+  # ui: false
+  # 可选：自定义逻辑删除策略。MP 实体默认使用 @TableLogic；设为 false 会关闭删除标记与查询过滤
+  # logic-delete: false
+  # 仅 MyBatis 未能自动识别数据库时才需要手动指定
+  # data-source-type: mysql
+  # 使用定时、消息或错误事件前，先按事件文档初始化 flow_event_wait 表
+  timer-enabled: true
+  # 定时 / 消息触发以及 ignore 调用未传操作人时使用的兜底身份
   system-handler: system
-  # 定时器执行线程池大小，默认 2
+  # 定时器执行线程池大小
   timer-pool-size: 2
-  # 定时器执行线程池队列容量（抢占后等待执行的最大积压条数），默认 1000
+  # 抢占后等待执行的最大积压条数
   timer-queue-capacity: 1000
-  # 定时器扫描间隔（毫秒），默认 5000
+  # 定时器扫描间隔（毫秒）
   timer-scan-interval: 5000
-  # 单轮扫描目标条数，默认 100
+  # 单轮扫描目标条数及每个状态最多扫描页数
   timer-batch-size: 100
-  # 单轮每个状态最多扫描页数，默认 10
   timer-max-scan-pages: 10
-  # 抢占租约时长（秒），默认 60
+  # 抢占租约时长（秒）、最大重试次数、租约续期间隔（毫秒）
   timer-lease-seconds: 60
-  # 最大重试次数，默认 3（即第 4 次失败转 DEAD），详见流程事件的「DEAD 判定与救活」
   timer-max-retry-count: 3
-  # 执行器租约续期间隔（毫秒），默认 20000
   timer-lease-renew-interval: 20000
 ```
+
+普通流程使用默认行为时无需添加 `warm-flow` 配置。事件配置项均可按需调整；事件表要求、参数语义及重试说明见[流程事件与内置定时器](../advanced/event.md)。逻辑删除、数据库类型及流程图颜色也可按需配置。MyBatis-Plus 默认使用实体上的 `@TableLogic`；配置 `logic-delete: false` 会关闭流程表逻辑删除及查询过滤，切换前需处理已有逻辑删除数据。
 
 ::: tip 处理器「类路径」与「容器 Bean」的优先级（重要）
 `data-fill-handler-path` / `tenant-handler-path` / `permission-handler-path` / `status-mapper-path` 四个配置项都是**可选**的，引擎初始化时按下面的顺序取实现：
