@@ -60,9 +60,10 @@
 
 ##### 设计器权限 SPI 接入
 
-`DesignerAuthHandler` 位于 `org.dromara.warm.flow.ui.service`，是设计器后端提供给宿主的登录态鉴权 SPI。它只有一个抽象方法 `boolean isAuthorized()`，宿主实现后注册为 Spring Bean：
+`DesignerAuthHandler` 位于 `org.dromara.warm.flow.ui.service`，是设计器后端提供给宿主的登录态鉴权 SPI。它只有一个抽象方法 `boolean isAuthorized()`，宿主实现后注册为 Spring Bean。以下示例适用于已接入 Sa-Token 的宿主；其它认证框架请替换方法内的登录态检查，无需给 SDK 增加认证依赖：
 
 ```java
+import cn.dev33.satoken.stp.StpUtil;
 import org.dromara.warm.flow.ui.service.DesignerAuthHandler;
 import org.springframework.stereotype.Component;
 
@@ -71,7 +72,7 @@ public class DesignerAuthHandlerImpl implements DesignerAuthHandler {
 
     @Override
     public boolean isAuthorized() {
-        return /* 替换为宿主认证框架的当前请求登录态检查 */;
+        return StpUtil.isLogin();
     }
 }
 ```
