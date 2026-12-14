@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1700" viewBox="0 0 1200 1700" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">Warm-Flow 流程能力一览</title>
+  <desc id="description">Warm-Flow 2.1.3 的审批协作、自动执行、流程事件和管理扩展能力图。</desc>
+  <defs>
+    <linearGradient id="header" x1="72" y1="58" x2="1128" y2="218" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#102D4C"/>
+      <stop offset="1" stop-color="#164F7C"/>
+    </linearGradient>
+    <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+      <path d="M1 1 6 4 1 7" stroke="#72A5D1" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+    <style>
+      text{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif}
+      .title{font-size:38px;font-weight:700;fill:#fff;letter-spacing:1px}
+      .subtitle{font-size:16px;fill:#c4d9eb;letter-spacing:2px}
+      .badge{font-size:14px;font-weight:700;fill:#e4f1ff;letter-spacing:1px}
+      .section{font-size:21px;font-weight:700;fill:#172b40}
+      .number{font-size:12px;font-weight:700;fill:#397db3;letter-spacing:1.4px}
+      .label{font-size:16px;font-weight:600;fill:#243b52}
+      .body{font-size:14px;fill:#64778a}
+      .small{font-size:12px;fill:#74879a}
+      .pill{font-size:14px;font-weight:600;fill:#315d83}
+      .whiteLabel{font-size:15px;font-weight:600;fill:#fff}
+    </style>
+  </defs>
+
+  <rect width="1200" height="1700" rx="28" fill="#F2F6FA"/>
+  <rect x="40" y="36" width="1120" height="190" rx="22" fill="url(#header)"/>
+  <circle cx="1035" cy="22" r="120" fill="#5AA3DB" opacity=".12"/>
+  <circle cx="1125" cy="182" r="94" fill="#8ABEE6" opacity=".1"/>
+  <path d="M86 151h76m0 0 17-17m-17 17 17 17" stroke="#75B5E7" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="83" cy="151" r="7" fill="#75B5E7"/>
+  <circle cx="185" cy="134" r="7" fill="#75B5E7"/>
+  <circle cx="185" cy="168" r="7" fill="#75B5E7"/>
+  <text x="86" y="91" class="title">流程能力一览</text>
+  <text x="88" y="122" class="subtitle">审批协作 · 自动执行 · 事件驱动 · 开放扩展</text>
+  <rect x="1008" y="70" width="106" height="34" rx="17" fill="#ffffff" fill-opacity=".13" stroke="#ffffff" stroke-opacity=".24"/>
+  <text x="1032" y="92" class="badge">VERSION 2.1.3</text>
+  <text x="88" y="199" class="small" fill="#bdd0e1">面向集成 SDK 的流程引擎能力 · 设计器接口需由宿主接入登录鉴权</text>
+
+  <rect x="40" y="250" width="1120" height="345" rx="20" fill="#fff" stroke="#DFE7EF"/>
+  <text x="76" y="294" class="number">01 / FLOW</text>
+  <text x="76" y="326" class="section">从流程定义到审批流转</text>
+  <text x="76" y="353" class="body">条件路由、人工办理与自动节点组合成一条可追踪的流程</text>
+
+  <rect x="92" y="393" width="136" height="56" rx="28" fill="#EAF3FB" stroke="#C8DDEF"/>
+  <text x="145" y="428" class="label">启动</text>
+  <path d="M228 421h80" stroke="#72A5D1" stroke-width="2" marker-end="url(#arrow)"/>
+  <path d="M348 393h70l28 28-28 28h-70l-28-28 28-28Z" fill="#FFF6E8" stroke="#EBD7B5"/>
+  <text x="359" y="426" class="label">条件网关</text>
+  <path d="M446 421h67m0 0v-18h27m-27 18v55h27" stroke="#72A5D1" stroke-width="2" stroke-linecap="round" marker-end="url(#arrow)"/>
+  <rect x="540" y="382" width="174" height="54" rx="12" fill="#EAF4FF" stroke="#C9DCEF"/>
+  <text x="587" y="415" class="label">人工审批</text>
+  <rect x="540" y="450" width="174" height="54" rx="12" fill="#F0ECFF" stroke="#D8CFF5"/>
+  <text x="587" y="483" class="label">服务任务</text>
+  <path d="M714 409h83m-83 68h83m0-68v68" stroke="#72A5D1" stroke-width="2" stroke-linecap="round"/>
+  <path d="M797 443h78" stroke="#72A5D1" stroke-width="2" marker-end="url(#arrow)"/>
+  <rect x="884" y="393" width="200" height="100" rx="16" fill="#EAF7F1" stroke="#C9E6D7"/>
+  <text x="940" y="432" class="label">完成 / 终止</text>
+  <text x="926" y="461" class="small">正常结束或事件收口</text>
+
+  <rect x="92" y="531" width="193" height="34" rx="17" fill="#F1F6FA"/><text x="112" y="553" class="pill">互斥 · 并行 · 包容网关</text>
+  <rect x="300" y="531" width="188" height="34" rx="17" fill="#F1F6FA"/><text x="323" y="553" class="pill">条件与办理人表达式</text>
+  <rect x="503" y="531" width="174" height="34" rx="17" fill="#F1F6FA"/><text x="526" y="553" class="pill">节点默认流程变量</text>
+  <rect x="692" y="531" width="180" height="34" rx="17" fill="#F1F6FA"/><text x="715" y="553" class="pill">自动审批与服务任务</text>
+  <rect x="887" y="531" width="197" height="34" rx="17" fill="#F1F6FA"/><text x="910" y="553" class="pill">流程图与办理历史</text>
+
+  <rect x="40" y="619" width="1120" height="360" rx="20" fill="#fff" stroke="#DFE7EF"/>
+  <text x="76" y="663" class="number">02 / APPROVAL</text>
+  <text x="76" y="695" class="section">审批动作与多人协作</text>
+  <text x="76" y="722" class="body">操作通过统一 WorkflowService 门面提供，并遵循节点类型与办理权限</text>
+
+  <rect x="76" y="751" width="324" height="82" rx="14" fill="#F7FAFD" stroke="#E3EBF2"/>
+  <circle cx="106" cy="782" r="16" fill="#DDEEFF"/><path d="m99 782 5 5 10-11" stroke="#347AB0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="135" y="780" class="label">通过与退回</text><text x="135" y="805" class="body">按节点规则推进或返回指定节点</text>
+  <rect x="438" y="751" width="324" height="82" rx="14" fill="#F7FAFD" stroke="#E3EBF2"/>
+  <circle cx="468" cy="782" r="16" fill="#E8E3FF"/><path d="M460 782h16m-6-6 6 6-6 6" stroke="#6958A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="497" y="780" class="label">撤回、终止与重启</text><text x="497" y="805" class="body">按实例状态执行控制操作</text>
+  <rect x="800" y="751" width="324" height="82" rx="14" fill="#F7FAFD" stroke="#E3EBF2"/>
+  <circle cx="830" cy="782" r="16" fill="#FFE9DE"/><path d="M824 782h12m-4-5 5 5-5 5" stroke="#C27045" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="859" y="780" class="label">转办与委派</text><text x="859" y="805" class="body">转交待办，或提交意见后交回委托人</text>
+
+  <rect x="76" y="849" width="324" height="82" rx="14" fill="#F7FAFD" stroke="#E3EBF2"/>
+  <circle cx="106" cy="880" r="16" fill="#FFF1D8"/><path d="M98 880h16m-8-8v16" stroke="#B98129" stroke-width="2.2" stroke-linecap="round"/>
+  <text x="135" y="878" class="label">加签与减签</text><text x="135" y="903" class="body">办理过程中调整会签 / 票签人员</text>
+  <rect x="438" y="849" width="324" height="82" rx="14" fill="#F7FAFD" stroke="#E3EBF2"/>
+  <circle cx="468" cy="880" r="16" fill="#DFF3EA"/><circle cx="463" cy="877" r="3" fill="#37865E"/><circle cx="473" cy="877" r="3" fill="#37865E"/><path d="M459 888c1-5 7-5 8 0m2 0c1-5 7-5 8 0" stroke="#37865E" stroke-width="1.7"/>
+  <text x="497" y="878" class="label">多人审批模式</text><text x="497" y="903" class="body">或签 · 票签 · 会签 · 顺序会签 · 组签</text>
+  <rect x="800" y="849" width="324" height="82" rx="14" fill="#F7FAFD" stroke="#E3EBF2"/>
+  <circle cx="830" cy="880" r="16" fill="#E7EDF4"/><path d="M823 876h14v11h-14zm3-4h8m-8 18h8" stroke="#5E7286" stroke-width="1.8" stroke-linejoin="round"/>
+  <text x="859" y="878" class="label">自动抄送</text><text x="859" y="903" class="body">节点到达自动抄送，也可办理后补抄</text>
+
+  <text x="78" y="958" class="small">提醒：引擎当前没有独立「拿回」接口；业务表单草稿由宿主系统保存。</text>
+
+  <rect x="40" y="1003" width="1120" height="342" rx="20" fill="#fff" stroke="#DFE7EF"/>
+  <text x="76" y="1047" class="number">03 / EVENTS</text>
+  <text x="76" y="1079" class="section">等待、定时与事件驱动</text>
+  <text x="76" y="1106" class="body">开启前需创建 flow_event_wait 表；消息发布与业务权限由宿主接入</text>
+
+  <rect x="76" y="1136" width="318" height="132" rx="14" fill="#F5F8FD" stroke="#DFE7EF"/>
+  <rect x="76" y="1136" width="6" height="132" rx="3" fill="#4F91C5"/>
+  <text x="99" y="1171" class="label">定时事件</text>
+  <text x="99" y="1200" class="body">定时启动 · 定时捕获</text>
+  <text x="99" y="1226" class="body">定时边界 · 超时中断并改道</text>
+  <text x="99" y="1251" class="small">延迟 · 固定间隔 · 指定时间</text>
+
+  <rect x="441" y="1136" width="318" height="132" rx="14" fill="#F5F8FD" stroke="#DFE7EF"/>
+  <rect x="441" y="1136" width="6" height="132" rx="3" fill="#7C6AB2"/>
+  <text x="464" y="1171" class="label">消息事件</text>
+  <text x="464" y="1200" class="body">消息启动 · 消息捕获</text>
+  <text x="464" y="1226" class="body">消息边界 · 消息抛出 / 结束</text>
+  <text x="464" y="1251" class="small">由宿主回调或 EventPublisher 投递</text>
+
+  <rect x="806" y="1136" width="318" height="132" rx="14" fill="#F5F8FD" stroke="#DFE7EF"/>
+  <rect x="806" y="1136" width="6" height="132" rx="3" fill="#C27D56"/>
+  <text x="829" y="1171" class="label">错误与终止</text>
+  <text x="829" y="1200" class="body">错误捕获 · 错误边界</text>
+  <text x="829" y="1226" class="body">终止结束 · 中断活动任务</text>
+  <text x="829" y="1251" class="small">按实例 / 任务和错误码匹配</text>
+
+  <path d="M112 1301h976" stroke="#E3EBF2" stroke-width="1.5"/>
+  <circle cx="120" cy="1301" r="7" fill="#4F91C5"/><circle cx="1080" cy="1301" r="7" fill="#7C6AB2"/>
+  <text x="147" y="1307" class="small">WAITING</text><text x="1029" y="1307" class="small">完成 / 复活</text>
+
+  <rect x="40" y="1369" width="1120" height="258" rx="20" fill="#fff" stroke="#DFE7EF"/>
+  <text x="76" y="1413" class="number">04 / PLATFORM</text>
+  <text x="76" y="1445" class="section">管理、审计与扩展</text>
+
+  <rect x="76" y="1476" width="232" height="56" rx="12" fill="#EAF3FB"/><text x="101" y="1511" class="pill">定义发布 · 复制 · 挂起</text>
+  <rect x="325" y="1476" width="232" height="56" rx="12" fill="#EAF3FB"/><text x="348" y="1511" class="pill">实例历史 · 流程图</text>
+  <rect x="574" y="1476" width="232" height="56" rx="12" fill="#EAF3FB"/><text x="596" y="1511" class="pill">租户隔离 · 逻辑删除</text>
+  <rect x="823" y="1476" width="301" height="56" rx="12" fill="#EAF3FB"/><text x="847" y="1511" class="pill">状态映射 · 监听器 · 扩展 SPI</text>
+
+  <text x="78" y="1571" class="body">MyBatis / MyBatis-Plus · SB3 / SB4 · MySQL / Oracle / PostgreSQL / SQL Server</text>
+  <text x="78" y="1598" class="small">设计器数据接口要求宿主实现 DesignerAuthHandler；细粒度读写权限由宿主负责。</text>
+  <text x="78" y="1669" class="small">Warm-Flow · 基于上游二次开发 · 社区共同维护</text>
+  <text x="1005" y="1669" class="small">warm-flow-doc</text>
+</svg>

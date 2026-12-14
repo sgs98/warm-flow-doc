@@ -79,14 +79,14 @@ public class AutoApprovalListener implements Listener {
                         if (pass) {
                             CompleteCommand command = new CompleteCommand();
                             command.setOperator(new OperatorContext());
-                            command.setIgnore(true);
+                            command.getOperator().setIgnore(true);
                             command.setTaskId(task.getId());
                             command.setMessage("超时自动审批");
                             FlowEngine.workflow().complete(command);
                         } else {
                             RejectCommand command = new RejectCommand();
                             command.setOperator(new OperatorContext());
-                            command.setIgnore(true);
+                            command.getOperator().setIgnore(true);
                             command.setTaskId(task.getId());
                             command.setTargetNodeCode(extMap.get("autoApproval_skipNode"));
                             command.setMessage("超时自动审批");
