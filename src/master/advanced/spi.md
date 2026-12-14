@@ -2,17 +2,18 @@
 
 ::: tip
 - warm-flow 的扩展点在 2.0.1 版本后收敛为两级：<span class="wf-em">业务扩展点</span> 和 <span class="wf-em">引擎内部策略</span>
-- 业务扩展点主要放在 `org.dromara.warm.flow.core.spi` 包；`EventPublisher` 位于 `org.dromara.warm.flow.core.service.event`，同样通过 Bean 注册后生效
+- core 业务扩展点主要放在 `org.dromara.warm.flow.core.spi` 包；`EventPublisher` 位于 `org.dromara.warm.flow.core.service.event`，设计器鉴权 `DesignerAuthHandler` 位于 `warm-flow-plugin-ui-core` 的 `org.dromara.warm.flow.ui.service` 包，均通过 Bean 注册后生效
 - 引擎内部策略放在 `org.dromara.warm.flow.core.strategy` 包，业务方一般无需触碰
 :::
 
 ## 1、两级扩展点模型
 
-扩展点的归属按一条标准划分：<span class="wf-em">是否有引擎之外的模块或业务需要为它提供实现</span>。有的才放进 `spi` 包；只为引擎内部服务的（策略模式内部实现）放 `strategy` 包。
+扩展点的归属按一条标准划分：<span class="wf-em">是否有引擎之外的模块或业务需要为它提供实现</span>。面向宿主的 core 业务扩展点主要放进 `spi` 包，事件发布器与 UI 插件扩展点沿用各自模块的包；只为引擎内部服务的（策略模式内部实现）放 `strategy` 包。
 
 | 层级 | 所在包 | 谁来实现 | 注册方式 |
 | :--- | :--- | :--- | :--- |
 | 业务扩展点 | `core/spi`，`EventPublisher` 在 `core/service/event` | 宿主业务方 | Spring Bean（`@Component` / `@Bean`），或 `FlowEngine.initXxx(...)` |
+| 设计器鉴权扩展点 | `warm-flow-plugin-ui-core` 的 `ui/service` | 宿主业务方 | Spring Bean（`@Component` / `@Bean`） |
 | 引擎内部策略 | `core/strategy` | 引擎内置 + 表达式扩展模块 | `ExpressionUtil.setExpression(...)` 程序化注册 |
 
 ```
@@ -36,6 +37,10 @@ warm-flow-core
     ├── DefaultHandlerStrategy                办理人变量兜底
     ├── condition/                            内置条件策略
     └── gateway/                              内置网关策略
+
+warm-flow-plugin-ui-core
+└── org.dromara.warm.flow.ui.service
+    └── DesignerAuthHandler                   设计器数据接口登录鉴权
 ```
 
 ## 2、业务扩展点总览
@@ -49,6 +54,7 @@ warm-flow-core
 | `TenantHandler` | 多租户隔离 | ORM 查询 / 保存 / 逻辑删除 | 无，未注册即不启用租户 |
 | `StatusMapper` | 状态语义 → 宿主状态编码 | 状态持久化与终态判断 | `DefaultStatusMapper`（空透传） |
 | `EventPublisher`（`core.service.event`） | 消息抛出 / 消息结束发布器 | 到达 `MESSAGE_THROW` / `MESSAGE_END` | 无，未注册时上报 `EVENT_PUBLISHER_MISSING` 并跳过 |
+| `DesignerAuthHandler`（`ui.service`） | 设计器数据接口登录鉴权 | 每次访问 `/warm-flow/**` 数据接口 | 无，未注册、未通过或检查异常时拒绝访问 |
 
 ::: warning 与旧版本的差异
 自 2.0.1 起，`warm-flow.global-listener-path` 配置项已移除。全局监听器按 SPI/Bean 方式注册：实现 `GlobalListener` 并交给容器管理即可，不再支持类路径字符串配置。
@@ -180,6 +186,31 @@ public class DemoTaskListener implements Listener {
 | `label(String)` / `taskLabel(String)` | 按实例 / 任务维度解析展示文案 |
 
 未实现时使用兜底 `DefaultStatusMapper`（空透传，直接用语义 key 作为编码）。自定义状态编码详见 [自定义状态](../enhance/customstatus.md)。
+
+### 4.7、DesignerAuthHandler 设计器接口鉴权
+
+`DesignerAuthHandler` 属于 `warm-flow-plugin-ui-core`，完整类名为 `org.dromara.warm.flow.ui.service.DesignerAuthHandler`。接口只有 `boolean isAuthorized()` 一个方法；宿主实现后注册为 Spring Bean，无需类路径配置或 `META-INF/services` 文件。从 v2.1.2 起，`/warm-flow/**` 设计器数据接口统一经过此校验；未注册实现、返回 `false` 或检查时抛出异常都会拒绝请求（HTTP 401）。`/warm-flow-ui/**` 静态资源不经过此校验。
+
+该 SPI 只判断当前请求是否已登录，不负责区分读、写、发布或办理权限。流程定义保存、表单写入、发布等操作，以及任务办理人权限，仍须由宿主网关、拦截器或业务接口检查。身份可来自宿主的会话、Cookie 或网关注入的可信请求头。
+
+`PermissionHandler` 提供引擎所需的当前办理人和权限集合；注册它不会替代 `DesignerAuthHandler` 的设计器登录检查。
+
+```java
+import cn.dev33.satoken.stp.StpUtil;
+import org.dromara.warm.flow.ui.service.DesignerAuthHandler;
+import org.springframework.stereotype.Component;
+
+@Component
+public class DemoDesignerAuthHandler implements DesignerAuthHandler {
+
+    @Override
+    public boolean isAuthorized() {
+        return StpUtil.isLogin();
+    }
+}
+```
+
+示例使用 Sa-Token；接入其它认证框架时，将登录判断替换为宿主自己的认证逻辑。完整接入示例与安全边界见[设计器接口安全接入](../primary/designerIntroduced.md#_4-设计器接口鉴权-designerauthhandler)。
 
 ## 5、引擎内部策略（一般无需实现）
 
